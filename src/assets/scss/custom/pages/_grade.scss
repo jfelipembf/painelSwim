@@ -1,0 +1,508 @@
+.grade-board {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+
+  .grade-toolbar {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+
+    @include media-breakpoint-up(md) {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+    }
+  }
+
+  .grade-filters {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+
+    .filter-chip {
+      border: 1px solid $gray-300;
+      border-radius: 6px;
+      padding: 0.3rem 0.75rem;
+      font-weight: 500;
+      background-color: $card-bg;
+      color: $gray-700;
+      transition: all 0.2s ease;
+      cursor: pointer;
+
+      &.is-active {
+        background-color: $primary;
+        color: $white;
+        border-color: $primary;
+      }
+
+      &:hover {
+        background-color: rgba($primary, 0.1);
+        border-color: rgba($primary, 0.4);
+      }
+    }
+  }
+
+  .grade-calendar-range {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+
+    .range-display {
+      font-weight: 600;
+    }
+
+    .range-actions {
+      display: flex;
+      gap: 0.5rem;
+
+      .btn {
+        min-width: 2.5rem;
+      }
+    }
+  }
+
+  .grade-grid {
+    display: grid;
+    grid-template-columns: 96px repeat(7, 1fr);
+    border: 1px solid $gray-200;
+    border-radius: 8px;
+    overflow: hidden;
+    background-color: $white;
+
+    .grade-grid-header {
+      display: contents;
+
+      .header-cell {
+        padding: 1rem;
+        border-bottom: 1px solid $gray-200;
+        border-right: 1px solid $gray-200;
+        background-color: $gray-100;
+        text-align: center;
+        font-weight: 600;
+
+        &.is-label {
+          text-align: left;
+        }
+
+        &:last-child {
+          border-right: 0;
+        }
+
+        .day-name {
+          text-transform: uppercase;
+          font-size: 0.75rem;
+          letter-spacing: 0.03em;
+          color: $gray-600;
+        }
+
+        .day-date {
+          font-size: 1.05rem;
+          font-weight: 700;
+        }
+
+        &.is-today {
+          background-color: rgba($primary, 0.08);
+        }
+      }
+    }
+
+    .grade-grid-body {
+      display: contents;
+
+      .calendar-empty {
+        grid-column: 1 / -1;
+        padding: 2.5rem 0;
+        text-align: center;
+        font-weight: 600;
+        color: $gray-600;
+        background-color: $card-bg;
+        border-radius: 12px;
+      }
+
+      .time-cell {
+        padding: 0.75rem;
+        border-right: 1px solid $gray-200;
+        border-bottom: 1px solid $gray-200;
+        text-align: right;
+        font-weight: 500;
+        color: $gray-600;
+        background-color: $gray-100;
+      }
+
+      .day-slot {
+        border-right: 1px solid $gray-200;
+        border-bottom: 1px solid $gray-200;
+        min-height: 120px;
+        padding: 0.5rem;
+        position: relative;
+        background-color: $card-bg;
+        display: flex;
+        flex-direction: column;
+        gap: 0.6rem;
+
+        &:last-child {
+          border-right: 0;
+        }
+
+        &.is-current {
+          background-color: rgba($primary, 0.04);
+        }
+
+        .empty-placeholder {
+          position: absolute;
+          inset: 0;
+          border: 1px dashed transparent;
+          border-radius: 6px;
+          pointer-events: none;
+
+          &:hover {
+            border-color: rgba($primary, 0.25);
+          }
+        }
+      }
+    }
+  }
+}
+
+.management-toolbar {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+
+  @include media-breakpoint-up(md) {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .toolbar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    justify-content: flex-start;
+
+    @include media-breakpoint-up(md) {
+      justify-content: flex-end;
+    }
+
+    .btn {
+      font-weight: 600;
+      border-radius: 6px;
+      padding-inline: 1.1rem;
+    }
+  }
+}
+
+.grade-event {
+  background-color: $white;
+  border-radius: 8px;
+  border: 1px solid $gray-200;
+  padding: 0.75rem;
+  box-shadow: 0 4px 18px rgba(15, 33, 55, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  position: relative;
+  width: 100%;
+  cursor: pointer;
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
+
+  // Faixa colorida na esquerda
+  &::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    background-color: var(--event-accent, $primary);
+    border-radius: 8px 0 0 8px;
+  }
+
+  &.is-selected {
+    box-shadow: 0 8px 24px rgba(13, 110, 253, 0.25);
+    transform: translateY(-2px);
+
+    &::before {
+      width: 6px;
+      background-color: var(--event-accent, $primary);
+    }
+  }
+
+  &.accent-primary {
+    --event-accent: $primary;
+  }
+
+  &.accent-secondary {
+    --event-accent: $secondary;
+  }
+
+  &.accent-success {
+    --event-accent: $success;
+  }
+
+  &.accent-danger {
+    --event-accent: $danger;
+  }
+
+  &.accent-warning {
+    --event-accent: $warning;
+  }
+
+  &.accent-info {
+    --event-accent: $info;
+  }
+
+  .event-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .event-time {
+    font-weight: 600;
+    font-size: 0.85rem;
+    color: $gray-700;
+  }
+
+  .event-title {
+    font-weight: 700;
+    color: $gray-900;
+  }
+
+  .event-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    font-size: 0.8rem;
+    color: $gray-600;
+  }
+
+  .event-full {
+    font-weight: 600;
+    color: $danger;
+  }
+
+  .event-remove {
+    position: absolute;
+    bottom: 0.45rem;
+    right: 0.45rem;
+    border: none;
+    background: transparent;
+    color: $danger;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.2rem;
+    border-radius: 50%;
+    transition: background-color 0.2s ease;
+
+    i {
+      font-size: 1rem;
+    }
+
+    &:hover:not(:disabled) {
+      background-color: rgba($danger, 0.1);
+    }
+
+    &:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .spinner-border-sm {
+      width: 0.9rem;
+      height: 0.9rem;
+    }
+  }
+
+  .event-capacity {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.2rem;
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    background-color: rgba($primary, 0.08);
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: $primary;
+
+    .value {
+      font-weight: 700;
+      color: inherit;
+    }
+
+    .divider {
+      color: rgba($primary, 0.7);
+    }
+
+    .total {
+      opacity: 0.8;
+    }
+  }
+
+  &:hover {
+    box-shadow: 0 6px 22px rgba(15, 33, 55, 0.12);
+    transform: translateY(-2px);
+  }
+}
+
+.student-enrollment-board {
+  width: 100%;
+  overflow-x: auto;
+
+  .grade-grid {
+    min-width: 960px;
+  }
+
+  .grade-event.is-selected {
+    background-color: rgba($primary, 0.1);
+    border-color: rgba($primary, 0.4);
+
+    &::before {
+      border-color: $primary;
+    }
+  }
+
+  .grade-event.is-enrolled {
+    box-shadow: 0 6px 18px rgba($success, 0.18);
+
+    &::before {
+      background-color: var(--event-accent, $success);
+    }
+
+    .event-title {
+      color: var(--event-accent, $success);
+    }
+  }
+
+  .grade-event.is-disabled {
+    cursor: not-allowed;
+    opacity: 0.65;
+
+    &::before {
+      background-color: rgba($danger, 0.7);
+    }
+
+    .event-title,
+    .event-time,
+    .event-meta {
+      color: $gray-500;
+    }
+  }
+}
+
+.student-enrollment-tab {
+  margin-left: -1.5rem;
+  margin-right: -1.5rem;
+  margin-bottom: -1.5rem;
+
+  .student-enrollment-board {
+    padding: 0 1.5rem 1.5rem;
+  }
+}
+
+.grade-event-modal {
+  .modal-header {
+    padding-top: 1.5rem;
+  }
+
+  &__head {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  &__accent {
+    width: 52px;
+    height: 52px;
+    border-radius: 14px;
+  }
+
+  &__head-content {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  &__title {
+    font-weight: 700;
+  }
+
+  &__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    color: $gray-600;
+    font-size: 0.85rem;
+
+    .meta-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+
+      i {
+        font-size: 1rem;
+        color: rgba($gray-700, 0.8);
+      }
+    }
+  }
+
+  &__student-avatar {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background-color: $gray-200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 600;
+    color: $gray-700;
+    overflow: hidden;
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  .modal-footer {
+    border-top: 0;
+  }
+}
+
+.grade-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  font-size: 0.8rem;
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background-color: $primary;
+    }
+
+    &.success .dot {
+      background-color: $success;
+    }
+
+    &.danger .dot {
+      background-color: $danger;
+    }
+
+    &.warning .dot {
+      background-color: $warning;
+    }
+  }
+}

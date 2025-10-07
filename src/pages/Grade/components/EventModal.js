@@ -448,7 +448,7 @@ const GradeEventModal = ({
                   </Input>
                 </FormGroup>
               </Col>
-              <Col md={3} className="d-flex align-items-center justify-content-end">
+              <Col md={3} className="d-flex align-items-end justify-content-end">
                 <Button
                   color={nextStep ? "primary" : "secondary"}
                   onClick={handleNextStep}

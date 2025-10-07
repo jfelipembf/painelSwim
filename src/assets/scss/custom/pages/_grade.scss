@@ -110,6 +110,11 @@
     .grade-grid-body {
       display: contents;
 
+      &.is-loading {
+        opacity: 0.6;
+        pointer-events: none;
+      }
+
       .calendar-empty {
         grid-column: 1 / -1;
         padding: 2.5rem 0;
@@ -163,6 +168,14 @@
       }
     }
   }
+}
+
+.grade-loading {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  color: $gray-600;
 }
 
 .management-toolbar {
@@ -222,12 +235,14 @@
   }
 
   &.is-selected {
-    box-shadow: 0 8px 24px rgba(13, 110, 253, 0.25);
+    background-color: rgba($success, 0.12);
+    border-color: rgba($success, 0.45);
+    box-shadow: 0 10px 26px rgba($success, 0.2);
     transform: translateY(-2px);
 
     &::before {
       width: 6px;
-      background-color: var(--event-accent, $primary);
+      background-color: rgba($success, 0.85);
     }
   }
 
@@ -359,11 +374,12 @@
   }
 
   .grade-event.is-selected {
-    background-color: rgba($primary, 0.1);
-    border-color: rgba($primary, 0.4);
+    background-color: rgba($success, 0.12);
+    border-color: rgba($success, 0.45);
 
     &::before {
-      border-color: $primary;
+      background-color: rgba($success, 0.85);
+      border-color: rgba($success, 0.85);
     }
   }
 

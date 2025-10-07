@@ -1,27 +1,23 @@
 // src/pages/Auth/Login.js
 import React from "react"
-import { Link } from "react-router-dom"
+import { Link, useNavigate } from "react-router-dom"
 import {
   Container, Row, Col, Card, CardBody, Label, Form, Alert, Input, FormFeedback, Button
 } from "reactstrap"
 import logoSwim from "../../assets/images/logoSwim.png"
 import logoIcon from "../../assets/images/logoIcon.png"
-import { useSelector, useDispatch } from "react-redux"
-import { createSelector } from "reselect"
-import PropTypes from "prop-types"
 import * as Yup from "yup"
 import { useFormik } from "formik"
-import withRouter from "components/Common/withRouter"
 
-// actions
-import { loginUser, socialLogin } from "../../store/actions"
+import { useAuth } from "../../contexts"
 
-const Login = (props) => {
+const Login = () => {
   React.useEffect(() => {
     document.title = "Login | Painel Swim - Sistema de Gestão Esportiva"
   }, [])
 
-  const dispatch = useDispatch()
+  const navigate = useNavigate()
+  const { login, error, loading, setError } = useAuth()
 
   const initialEmail =
     process.env.NODE_ENV === "development" ? "admin@themesbrand.com" : ""
@@ -37,16 +33,15 @@ const Login = (props) => {
       email: Yup.string().email("E-mail inválido").required("Por favor, digite seu e-mail"),
       password: Yup.string().required("Por favor, digite sua senha"),
     }),
-    onSubmit: (values) => {
-      dispatch(loginUser(values, props.router.navigate))
+    onSubmit: async (values) => {
+      try {
+        await login(values)
+        navigate("/dashboard")
+      } catch (err) {
+        // erro tratado pelo contexto, apenas evita quebra da promise
+      }
     },
   })
-
-  const selectLoginState = (state) => state.Login
-  const loginSliceSelector = createSelector(selectLoginState, (login) => ({
-    error: login.error,
-  }))
-  const { error } = useSelector(loginSliceSelector)
 
   const friendlyError = React.useMemo(() => {
     if (!error) return null
@@ -72,8 +67,13 @@ const Login = (props) => {
     return "Não foi possível realizar o login. Tente novamente em instantes."
   }, [error])
 
-  const handleSocialClick = (type) => {
-    dispatch(socialLogin(type, props.router.navigate))
+  const handleChange = React.useCallback((event) => {
+    if (error) setError(null)
+    validation.handleChange(event)
+  }, [error, setError, validation])
+
+  const handleSocialClick = () => {
+    // TODO: reimplementar login social via AuthContext quando disponível
   }
 
   return (
@@ -131,7 +131,7 @@ const Login = (props) => {
                           placeholder="Digite seu e-mail"
                           type="email"
                           autoComplete="username"
-                          onChange={validation.handleChange}
+                          onChange={handleChange}
                           onBlur={validation.handleBlur}
                           value={validation.values.email || ""}
                           invalid={!!(validation.touched.email && validation.errors.email)}
@@ -150,7 +150,7 @@ const Login = (props) => {
                           type="password"
                           placeholder="Digite sua senha"
                           autoComplete="current-password"
-                          onChange={validation.handleChange}
+                          onChange={handleChange}
                           onBlur={validation.handleBlur}
                           invalid={!!(validation.touched.password && validation.errors.password)}
                         />
@@ -169,7 +169,12 @@ const Login = (props) => {
                           </div>
                         </Col>
                         <Col xs="6" className="text-end">
-                          <Button color="primary" className="w-md waves-effect waves-light" type="submit">
+                          <Button
+                            color="primary"
+                            className="w-md waves-effect waves-light"
+                            type="submit"
+                            disabled={loading}
+                          >
                             Entrar
                           </Button>
                         </Col>
@@ -192,10 +197,11 @@ const Login = (props) => {
                 <Button
                   type="button"
                   className="social-list-item bg-danger text-white border-danger"
-                  onClick={() => handleSocialClick("google")}
+                  onClick={handleSocialClick}
+                  disabled
                 >
                   <i className="mdi mdi-google me-2" />
-                  Entrar com Google
+                  Entrar com Google (em breve)
                 </Button>
               </div>
 
@@ -221,10 +227,4 @@ const Login = (props) => {
   )
 }
 
-export default withRouter(Login)
-
-Login.propTypes = {
-  router: PropTypes.shape({
-    navigate: PropTypes.func.isRequired,
-  }),
-}
+export default Login

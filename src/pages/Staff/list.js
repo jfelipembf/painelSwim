@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react"
+import React, { useEffect, useMemo, useState } from "react"
 import PropTypes from "prop-types"
 import { connect } from "react-redux"
 import { Link } from "react-router-dom"
@@ -10,7 +10,6 @@ import {
   CardTitle,
   Button,
   Table,
-  Badge,
   Spinner,
   Alert,
   Dropdown,
@@ -21,44 +20,54 @@ import {
 
 import { setBreadcrumbItems } from "../../store/actions"
 import StatusBadge from "../../components/StatusBadge"
-import { mockStaff, getStatusLabel, getStatusClass } from "../../data/staffData"
+import ConfirmDeleteModal from "../../components/Common/ConfirmDeleteModal"
+import { useStaff } from "../../contexts"
+import { StaffRole, StaffStatus } from "../../modules/staff"
 
 const StaffList = ({ setBreadcrumbItems }) => {
   document.title = "Funcionários | Painel Swim"
 
-  const [staff, setStaff] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
+  const { staff, loading, error, deleteStaff } = useStaff()
   const [activeStatus, setActiveStatus] = useState("todos")
   const [activeRole, setActiveRole] = useState("todos")
   const [statusDropdownOpen, setStatusDropdownOpen] = useState(false)
   const [roleDropdownOpen, setRoleDropdownOpen] = useState(false)
+  const [selectedStaff, setSelectedStaff] = useState(null)
+  const [showDeleteModal, setShowDeleteModal] = useState(false)
+  const [deleting, setDeleting] = useState(false)
 
-  // Simular loading inicial
-  useEffect(() => {
-    const loadStaff = async () => {
-      setLoading(true)
-      try {
-        // Simular delay de API
-        await new Promise(resolve => setTimeout(resolve, 1000))
-        setStaff(mockStaff)
-      } catch (err) {
-        setError("Erro ao carregar funcionários")
-      } finally {
-        setLoading(false)
-      }
+  const filteredStaff = useMemo(() =>
+    staff.filter(member => {
+      const statusMatch = activeStatus === "todos" || member.status === activeStatus
+      const roleMatch = activeRole === "todos" || member.role === activeRole
+      return statusMatch && roleMatch
+    })
+  , [staff, activeStatus, activeRole])
+
+  const countBy = (predicate) => staff.filter(predicate).length
+
+  const handleAskDelete = (member) => {
+    setSelectedStaff(member)
+    setShowDeleteModal(true)
+  }
+
+  const handleConfirmDelete = async () => {
+    if (!selectedStaff?.id) return
+    try {
+      setDeleting(true)
+      await deleteStaff(selectedStaff.id)
+      handleCloseModal()
+    } catch (err) {
+      console.error(err)
+    } finally {
+      setDeleting(false)
     }
+  }
 
-    loadStaff()
-  }, [])
-
-  // Filtrar funcionários por status e cargo
-  const filteredStaff = staff.filter(member => {
-    const statusMatch = activeStatus === "todos" || member.status === activeStatus
-    const roleMatch = activeRole === "todos" || member.cargo === activeRole
-    return statusMatch && roleMatch
-  })
-
+  const handleCloseModal = () => {
+    setShowDeleteModal(false)
+    setSelectedStaff(null)
+  }
 
   useEffect(() => {
     const breadcrumbItems = [
@@ -73,7 +82,7 @@ const StaffList = ({ setBreadcrumbItems }) => {
       <Card className="mb-4">
         <CardBody>
           <div className="d-flex justify-content-between align-items-center mb-3">
-            <div className="d-flex gap-2">
+            <div className="d-flex gap-2 flex-wrap">
               <Dropdown isOpen={statusDropdownOpen} toggle={() => setStatusDropdownOpen(!statusDropdownOpen)}>
                 <DropdownToggle
                   caret
@@ -81,22 +90,20 @@ const StaffList = ({ setBreadcrumbItems }) => {
                   size="sm"
                 >
                   Status: {activeStatus === "todos" ? `Todos (${staff.length})` :
-                           activeStatus === "ativo" ? `Ativos (${staff.filter(c => c.status === "ativo").length})` :
-                           activeStatus === "inativo" ? `Inativos (${staff.filter(c => c.status === "inativo").length})` :
-                           `Pendentes (${staff.filter(c => c.status === "pendente").length})`}
+                           activeStatus === StaffStatus.ACTIVE ? `Ativos (${countBy(c => c.status === StaffStatus.ACTIVE)})` :
+                           activeStatus === StaffStatus.INACTIVE ? `Inativos (${countBy(c => c.status === StaffStatus.INACTIVE)})` :
+                           `Pendentes (${countBy(c => c.status === StaffStatus.PENDING)})`}
                 </DropdownToggle>
                 <DropdownMenu>
-                  <DropdownItem onClick={() => setActiveStatus("todos")}>
-                    Todos ({staff.length})
+                  <DropdownItem onClick={() => setActiveStatus("todos")}>Todos ({staff.length})</DropdownItem>
+                  <DropdownItem onClick={() => setActiveStatus(StaffStatus.ACTIVE)}>
+                    Ativos ({countBy(c => c.status === StaffStatus.ACTIVE)})
                   </DropdownItem>
-                  <DropdownItem onClick={() => setActiveStatus("ativo")}>
-                    Ativos ({staff.filter(c => c.status === "ativo").length})
+                  <DropdownItem onClick={() => setActiveStatus(StaffStatus.INACTIVE)}>
+                    Inativos ({countBy(c => c.status === StaffStatus.INACTIVE)})
                   </DropdownItem>
-                  <DropdownItem onClick={() => setActiveStatus("inativo")}>
-                    Inativos ({staff.filter(c => c.status === "inativo").length})
-                  </DropdownItem>
-                  <DropdownItem onClick={() => setActiveStatus("pendente")}>
-                    Pendentes ({staff.filter(c => c.status === "pendente").length})
+                  <DropdownItem onClick={() => setActiveStatus(StaffStatus.PENDING)}>
+                    Pendentes ({countBy(c => c.status === StaffStatus.PENDING)})
                   </DropdownItem>
                 </DropdownMenu>
               </Dropdown>
@@ -108,30 +115,28 @@ const StaffList = ({ setBreadcrumbItems }) => {
                   size="sm"
                 >
                   Cargo: {activeRole === "todos" ? "Todos" :
-                         activeRole === "Professor" ? `Professores (${staff.filter(c => c.cargo === "Professor").length})` :
-                         activeRole === "Coordenador" ? `Coordenadores (${staff.filter(c => c.cargo === "Coordenador").length})` :
-                         activeRole === "Recepcionista" ? `Recepcionistas (${staff.filter(c => c.cargo === "Recepcionista").length})` :
-                         activeRole === "Administrador" ? `Administradores (${staff.filter(c => c.cargo === "Administrador").length})` :
-                         `Estagiários (${staff.filter(c => c.cargo === "Estagiario").length})`}
+                         activeRole === StaffRole.TEACHER ? `Professores (${countBy(c => c.role === StaffRole.TEACHER)})` :
+                         activeRole === StaffRole.COORDINATOR ? `Coordenadores (${countBy(c => c.role === StaffRole.COORDINATOR)})` :
+                         activeRole === StaffRole.RECEPTIONIST ? `Recepcionistas (${countBy(c => c.role === StaffRole.RECEPTIONIST)})` :
+                         activeRole === StaffRole.ADMIN ? `Administradores (${countBy(c => c.role === StaffRole.ADMIN)})` :
+                         `Estagiários (${countBy(c => c.role === StaffRole.INTERN)})`}
                 </DropdownToggle>
                 <DropdownMenu>
-                  <DropdownItem onClick={() => setActiveRole("todos")}>
-                    Todos os Cargos
+                  <DropdownItem onClick={() => setActiveRole("todos")}>Todos os Cargos</DropdownItem>
+                  <DropdownItem onClick={() => setActiveRole(StaffRole.TEACHER)}>
+                    Professores ({countBy(c => c.role === StaffRole.TEACHER)})
                   </DropdownItem>
-                  <DropdownItem onClick={() => setActiveRole("Professor")}>
-                    Professores ({staff.filter(c => c.cargo === "Professor").length})
+                  <DropdownItem onClick={() => setActiveRole(StaffRole.COORDINATOR)}>
+                    Coordenadores ({countBy(c => c.role === StaffRole.COORDINATOR)})
                   </DropdownItem>
-                  <DropdownItem onClick={() => setActiveRole("Coordenador")}>
-                    Coordenadores ({staff.filter(c => c.cargo === "Coordenador").length})
+                  <DropdownItem onClick={() => setActiveRole(StaffRole.RECEPTIONIST)}>
+                    Recepcionistas ({countBy(c => c.role === StaffRole.RECEPTIONIST)})
                   </DropdownItem>
-                  <DropdownItem onClick={() => setActiveRole("Recepcionista")}>
-                    Recepcionistas ({staff.filter(c => c.cargo === "Recepcionista").length})
+                  <DropdownItem onClick={() => setActiveRole(StaffRole.ADMIN)}>
+                    Administradores ({countBy(c => c.role === StaffRole.ADMIN)})
                   </DropdownItem>
-                  <DropdownItem onClick={() => setActiveRole("Administrador")}>
-                    Administradores ({staff.filter(c => c.cargo === "Administrador").length})
-                  </DropdownItem>
-                  <DropdownItem onClick={() => setActiveRole("Estagiario")}>
-                    Estagiários ({staff.filter(c => c.cargo === "Estagiario").length})
+                  <DropdownItem onClick={() => setActiveRole(StaffRole.INTERN)}>
+                    Estagiários ({countBy(c => c.role === StaffRole.INTERN)})
                   </DropdownItem>
                 </DropdownMenu>
               </Dropdown>
@@ -156,7 +161,7 @@ const StaffList = ({ setBreadcrumbItems }) => {
 
               {error ? (
                 <Alert color="danger" className="mb-0">
-                  Não foi possível carregar os funcionários. {error}
+                  Não foi possível carregar os funcionários. {error?.message || String(error)}
                 </Alert>
               ) : (
                 <div className="table-responsive">
@@ -167,7 +172,7 @@ const StaffList = ({ setBreadcrumbItems }) => {
                         <th style={{ width: "20%" }}>Cargo</th>
                         <th style={{ width: "20%" }}>Admissão</th>
                         <th style={{ width: "15%" }}>Status</th>
-                        <th style={{ width: "80px" }} className="text-center">Ações</th>
+                        <th style={{ width: "120px" }} className="text-center">Ações</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -186,8 +191,8 @@ const StaffList = ({ setBreadcrumbItems }) => {
                         </tr>
                       ) : (
                         filteredStaff.map(member => {
-                          const displayName = `${member.nome} ${member.sobrenome}`
-                          const avatarUrl = `https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=60&h=60&fit=crop&crop=face&auto=format&q=80&random=${member.id}`
+                          const displayName = `${member.firstName || ""} ${member.lastName || ""}`.trim()
+                          const avatarUrl = member.photoUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(displayName || member.email || "Funcionário")}&background=0D8ABC&color=fff`
 
                           return (
                             <tr key={member.id}>
@@ -196,35 +201,47 @@ const StaffList = ({ setBreadcrumbItems }) => {
                                   <div className="avatar-sm flex-shrink-0">
                                     <img
                                       src={avatarUrl}
-                                      alt={displayName}
+                                      alt={displayName || member.email}
                                       className="rounded-circle"
                                       style={{ width: "100%", height: "100%", objectFit: "cover" }}
                                     />
                                   </div>
                                   <div className="d-flex flex-column">
-                                    <span className="fw-semibold">{displayName}</span>
+                                    <span className="fw-semibold">{displayName || member.email}</span>
                                     <small className="text-muted">{member.email}</small>
                                   </div>
                                 </div>
                               </td>
-                              <td>{member.cargo}</td>
-                              <td>{new Date(member.dataAdmissao).toLocaleDateString('pt-BR')}</td>
+                              <td>{member.role || "-"}</td>
+                              <td>{member.hireDate ? member.hireDate.toLocaleDateString("pt-BR") : "-"}</td>
                               <td>
                                 <StatusBadge status={member.status} />
                               </td>
                               <td className="text-center">
-                                <Button
-                                  size="sm"
-                                  color="link"
-                                  className="text-decoration-none p-1"
-                                  tag={Link}
-                                  to={`/staff/profile/${member.id}`}
-                                  aria-label="Ver perfil"
-                                  title="Ver perfil"
-                                  style={{ color: "#007bff" }}
-                                >
-                                  <i className="mdi mdi-eye-outline" style={{ fontSize: "16px" }} />
-                                </Button>
+                                <div className="d-inline-flex gap-2">
+                                  <Button
+                                    size="sm"
+                                    color="link"
+                                    className="text-decoration-none p-1"
+                                    tag={Link}
+                                    to={`/staff/novo/${member.id}`}
+                                    aria-label="Editar funcionário"
+                                    title="Editar funcionário"
+                                    style={{ color: "#007bff" }}
+                                  >
+                                    <i className="mdi mdi-pencil-outline" style={{ fontSize: "16px" }} />
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    color="link"
+                                    className="text-decoration-none p-1 text-danger"
+                                    onClick={() => handleAskDelete(member)}
+                                    aria-label="Excluir funcionário"
+                                    title="Excluir funcionário"
+                                  >
+                                    <i className="mdi mdi-delete-outline" style={{ fontSize: "16px" }} />
+                                  </Button>
+                                </div>
                               </td>
                             </tr>
                           )
@@ -238,6 +255,19 @@ const StaffList = ({ setBreadcrumbItems }) => {
           </Card>
         </Col>
       </Row>
+
+      <ConfirmDeleteModal
+        isOpen={showDeleteModal}
+        onConfirm={handleConfirmDelete}
+        onCancel={handleCloseModal}
+        isLoading={deleting}
+        title="Remover funcionário"
+        description={selectedStaff ? (
+          <span>
+            Tem certeza que deseja remover <strong>{selectedStaff.firstName} {selectedStaff.lastName}</strong>? Esta ação não pode ser desfeita.
+          </span>
+        ) : null}
+      />
     </React.Fragment>
   )
 }

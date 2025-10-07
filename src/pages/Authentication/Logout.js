@@ -1,25 +1,25 @@
-import React, { useEffect } from "react";
-import PropTypes from "prop-types";
-import withRouter from "components/Common/withRouter";
-import { logoutUser } from "../../store/actions";
+import React, { useEffect } from "react"
+import { useNavigate } from "react-router-dom"
 
-//redux
-import { useDispatch } from "react-redux";
-import { useNavigate } from "react-router-dom";
+import { useAuth } from "../../contexts"
 
 const Logout = () => {
-  const history = useNavigate();
-  const dispatch = useDispatch();
+  const navigate = useNavigate()
+  const { logout } = useAuth()
 
   useEffect(() => {
-    dispatch(logoutUser(history));
-  }, [dispatch, history]);
+    const performLogout = async () => {
+      try {
+        await logout()
+      } finally {
+        navigate("/login", { replace: true })
+      }
+    }
 
-  return <></>;
-};
+    performLogout()
+  }, [logout, navigate])
 
-Logout.propTypes = {
-  history: PropTypes.object,
-};
+  return null
+}
 
-export default withRouter(Logout);
+export default Logout

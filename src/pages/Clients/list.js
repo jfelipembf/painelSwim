@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react"
+import React, { useMemo, useEffect, useState } from "react"
 import PropTypes from "prop-types"
 import { connect } from "react-redux"
 import { Link } from "react-router-dom"
@@ -10,7 +10,6 @@ import {
   CardTitle,
   Button,
   Table,
-  Badge,
   Spinner,
   Alert,
   Dropdown,
@@ -21,43 +20,42 @@ import {
 
 import { setBreadcrumbItems } from "../../store/actions"
 import StatusBadge from "../../components/StatusBadge"
-import { mockClients, getStatusLabel, getStatusClass } from "../../data/clientesData"
+import { useClients } from "../../contexts"
 
 const ClientsList = ({ setBreadcrumbItems }) => {
   document.title = "Clientes | Painel Swim"
 
-  const [clients, setClients] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
+  const { clients, loading, error } = useClients()
   const [activeStatus, setActiveStatus] = useState("todos")
   const [activeActivity, setActiveActivity] = useState("todos")
   const [statusDropdownOpen, setStatusDropdownOpen] = useState(false)
   const [activityDropdownOpen, setActivityDropdownOpen] = useState(false)
 
-  // Simular loading inicial
-  useEffect(() => {
-    const loadClients = async () => {
-      setLoading(true)
-      try {
-        // Simular delay de API
-        await new Promise(resolve => setTimeout(resolve, 1000))
-        setClients(mockClients)
-      } catch (err) {
-        setError("Erro ao carregar clientes")
-      } finally {
-        setLoading(false)
-      }
-    }
+  const statusOptions = useMemo(() => {
+    const set = new Set()
+    clients.forEach(client => {
+      if (client.status) set.add(client.status)
+    })
+    return Array.from(set)
+  }, [clients])
 
-    loadClients()
-  }, [])
+  const activityOptions = useMemo(() => {
+    const set = new Set()
+    clients.forEach(client => {
+      const activity = client.meta?.atividade || client.meta?.activity || client.meta?.activityName
+      if (activity) set.add(activity)
+    })
+    return Array.from(set)
+  }, [clients])
 
-  // Filtrar clientes por status e atividade
-  const filteredClients = clients.filter(client => {
-    const statusMatch = activeStatus === "todos" || client.status === activeStatus
-    const activityMatch = activeActivity === "todos" || client.atividade === activeActivity
-    return statusMatch && activityMatch
-  })
+  const filteredClients = useMemo(() => {
+    return clients.filter(client => {
+      const statusMatch = activeStatus === "todos" || client.status === activeStatus
+      const activityValue = client.meta?.atividade || client.meta?.activity || client.meta?.activityName || ""
+      const activityMatch = activeActivity === "todos" || activityValue === activeActivity
+      return statusMatch && activityMatch
+    })
+  }, [clients, activeStatus, activeActivity])
 
 
   useEffect(() => {
@@ -80,24 +78,23 @@ const ClientsList = ({ setBreadcrumbItems }) => {
                   color={activeStatus !== "todos" ? "primary" : "secondary"}
                   size="sm"
                 >
-                  Status: {activeStatus === "todos" ? `Todos (${clients.length})` :
-                           activeStatus === "ativo" ? `Ativos (${clients.filter(c => c.status === "ativo").length})` :
-                           activeStatus === "inativo" ? `Inativos (${clients.filter(c => c.status === "inativo").length})` :
-                           `Pendentes (${clients.filter(c => c.status === "pendente").length})`}
+                  Status: {activeStatus === "todos"
+                    ? `Todos (${clients.length})`
+                    : `${activeStatus} (${clients.filter(c => c.status === activeStatus).length})`}
                 </DropdownToggle>
                 <DropdownMenu>
                   <DropdownItem onClick={() => setActiveStatus("todos")}>
                     Todos ({clients.length})
                   </DropdownItem>
-                  <DropdownItem onClick={() => setActiveStatus("ativo")}>
-                    Ativos ({clients.filter(c => c.status === "ativo").length})
-                  </DropdownItem>
-                  <DropdownItem onClick={() => setActiveStatus("inativo")}>
-                    Inativos ({clients.filter(c => c.status === "inativo").length})
-                  </DropdownItem>
-                  <DropdownItem onClick={() => setActiveStatus("pendente")}>
-                    Pendentes ({clients.filter(c => c.status === "pendente").length})
-                  </DropdownItem>
+                  {statusOptions.length === 0 ? (
+                    <DropdownItem disabled>Nenhum status disponível</DropdownItem>
+                  ) : (
+                    statusOptions.map(statusValue => (
+                      <DropdownItem key={statusValue} onClick={() => setActiveStatus(statusValue)}>
+                        {statusValue} ({clients.filter(c => c.status === statusValue).length})
+                      </DropdownItem>
+                    ))
+                  )}
                 </DropdownMenu>
               </Dropdown>
 
@@ -107,20 +104,31 @@ const ClientsList = ({ setBreadcrumbItems }) => {
                   color={activeActivity !== "todos" ? "primary" : "secondary"}
                   size="sm"
                 >
-                  Atividade: {activeActivity === "todos" ? "Todas" :
-                             activeActivity === "Estágio 1" ? `Estágio 1 (${clients.filter(c => c.atividade === "Estágio 1").length})` :
-                             `Estágio 2 (${clients.filter(c => c.atividade === "Estágio 2").length})`}
+                  Atividade: {activeActivity === "todos"
+                    ? "Todas"
+                    : `${activeActivity} (${clients.filter(c => {
+                        const activityValue = c.meta?.atividade || c.meta?.activity || c.meta?.activityName || ""
+                        return activityValue === activeActivity
+                      }).length})`}
                 </DropdownToggle>
                 <DropdownMenu>
                   <DropdownItem onClick={() => setActiveActivity("todos")}>
                     Todas Atividades
                   </DropdownItem>
-                  <DropdownItem onClick={() => setActiveActivity("Estágio 1")}>
-                    Estágio 1 ({clients.filter(c => c.atividade === "Estágio 1").length})
-                  </DropdownItem>
-                  <DropdownItem onClick={() => setActiveActivity("Estágio 2")}>
-                    Estágio 2 ({clients.filter(c => c.atividade === "Estágio 2").length})
-                  </DropdownItem>
+                  {activityOptions.length === 0 ? (
+                    <DropdownItem disabled>
+                      Nenhuma atividade vinculada
+                    </DropdownItem>
+                  ) : (
+                    activityOptions.map(activity => (
+                      <DropdownItem key={activity} onClick={() => setActiveActivity(activity)}>
+                        {activity} ({clients.filter(c => {
+                          const activityValue = c.meta?.atividade || c.meta?.activity || c.meta?.activityName || ""
+                          return activityValue === activity
+                        }).length})
+                      </DropdownItem>
+                    ))
+                  )}
                 </DropdownMenu>
               </Dropdown>
             </div>
@@ -144,7 +152,7 @@ const ClientsList = ({ setBreadcrumbItems }) => {
 
               {error ? (
                 <Alert color="danger" className="mb-0">
-                  Não foi possível carregar os clientes. {error}
+                  Não foi possível carregar os clientes. {error.message || "Tente novamente."}
                 </Alert>
               ) : (
                 <div className="table-responsive">
@@ -174,8 +182,10 @@ const ClientsList = ({ setBreadcrumbItems }) => {
                         </tr>
                       ) : (
                         filteredClients.map(client => {
-                          const displayName = `${client.nome} ${client.sobrenome}`
-                          const avatarUrl = `https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=60&h=60&fit=crop&crop=face&auto=format&q=80&random=${client.id}`
+                          const displayName = client.fullName || `${client.firstName || ""} ${client.lastName || ""}`.trim() || client.email || "Cliente"
+                          const avatarUrl = client.photoUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(displayName || "C")}\u0026background=0D8ABC\u0026color=fff`
+                          const activityValue = client.meta?.atividade || client.meta?.activity || client.meta?.activityName || "—"
+                          const birthDate = client.birthDate ? new Date(client.birthDate) : null
 
                           return (
                             <tr key={client.id}>
@@ -195,8 +205,8 @@ const ClientsList = ({ setBreadcrumbItems }) => {
                                   </div>
                                 </div>
                               </td>
-                              <td>{client.atividade}</td>
-                              <td>{new Date(client.dataNascimento).toLocaleDateString('pt-BR')}</td>
+                              <td>{activityValue}</td>
+                              <td>{birthDate ? birthDate.toLocaleDateString('pt-BR') : '—'}</td>
                               <td>
                                 <StatusBadge status={client.status} />
                               </td>

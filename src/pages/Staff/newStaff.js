@@ -1,6 +1,7 @@
-import React, { useState } from "react"
+import React, { useEffect, useMemo, useState } from "react"
 import PropTypes from "prop-types"
 import { connect } from "react-redux"
+import { useNavigate, useParams } from "react-router-dom"
 import {
   Row,
   Col,
@@ -11,41 +12,170 @@ import {
   FormGroup,
   Label,
   Input,
-  Button
+  Button,
+  Spinner,
+  Alert,
 } from "reactstrap"
 
 import { setBreadcrumbItems } from "../../store/actions"
+import { useStaff } from "../../contexts"
+import { StaffRole, StaffStatus } from "../../modules/staff"
+
+const initialForm = {
+  firstName: "",
+  lastName: "",
+  gender: "",
+  birthDate: "",
+  email: "",
+  phone: "",
+  role: "",
+  status: StaffStatus.ACTIVE,
+  hireDate: "",
+  specialties: "",
+  notes: "",
+  photoUrl: "",
+  photoFile: null,
+}
+
+const roleOptions = [
+  StaffRole.TEACHER,
+  StaffRole.COORDINATOR,
+  StaffRole.RECEPTIONIST,
+  StaffRole.ADMIN,
+  StaffRole.INTERN,
+]
+
+const statusOptions = [
+  StaffStatus.ACTIVE,
+  StaffStatus.INACTIVE,
+  StaffStatus.PENDING,
+]
 
 const NewStaff = ({ setBreadcrumbItems }) => {
-  document.title = "Novo Funcionário | Painel Swim"
+  const { id } = useParams()
+  const navigate = useNavigate()
+  const isEditing = Boolean(id)
 
-  const [formData, setFormData] = useState({
-    foto: "",
-    nome: "",
-    sobrenome: "",
-    dataNascimento: "",
-    sexo: "",
-    email: "",
-    telefone: "",
-    cargo: "",
-    dataAdmissao: "",
-    salario: "",
-    cep: "",
-    estado: "",
-    cidade: "",
-    bairro: "",
-    endereco: "",
-    numero: "",
-    especialidades: "",
-    informacoesProfissionais: ""
-  })
+  const { staff, loading, createStaff, updateStaff } = useStaff()
 
-  const handleInputChange = (e) => {
-    const { name, value } = e.target
+  const [formData, setFormData] = useState(initialForm)
+  const [previewUrl, setPreviewUrl] = useState("")
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState(null)
+  const [submitSuccess, setSubmitSuccess] = useState(null)
+
+  const currentStaff = useMemo(() => staff.find(member => member.id === id), [staff, id])
+
+  useEffect(() => {
+    const breadcrumbItems = [
+      { title: "Painel Swim", link: "#" },
+      { title: "Funcionários", link: "/staff" },
+      { title: isEditing ? "Editar Funcionário" : "Novo Funcionário", link: "#" },
+    ]
+    setBreadcrumbItems(isEditing ? "Editar Funcionário" : "Novo Funcionário", breadcrumbItems)
+  }, [setBreadcrumbItems, isEditing])
+
+  useEffect(() => {
+    if (isEditing && currentStaff) {
+      setFormData({
+        firstName: currentStaff.firstName || "",
+        lastName: currentStaff.lastName || "",
+        gender: currentStaff.gender || "",
+        birthDate: currentStaff.birthDate ? currentStaff.birthDate.toISOString().slice(0, 10) : "",
+        email: currentStaff.email || "",
+        phone: currentStaff.phone || "",
+        role: currentStaff.role || "",
+        status: currentStaff.status || StaffStatus.ACTIVE,
+        hireDate: currentStaff.hireDate ? currentStaff.hireDate.toISOString().slice(0, 10) : "",
+        specialties: Array.isArray(currentStaff.specialties) ? currentStaff.specialties.join(", ") : (currentStaff.specialties || ""),
+        notes: currentStaff.notes || "",
+        photoUrl: currentStaff.photoUrl || "",
+        photoFile: null,
+      })
+      setPreviewUrl(currentStaff.photoUrl || "")
+    }
+  }, [isEditing, currentStaff])
+
+  const handleFieldChange = (field, value) => {
     setFormData(prev => ({
       ...prev,
-      [name]: value
+      [field]: value,
     }))
+  }
+
+  const handlePhotoChange = (event) => {
+    const file = event.target.files?.[0]
+    if (file) {
+      if (formData.photoFile && previewUrl) {
+        URL.revokeObjectURL(previewUrl)
+      }
+      const url = URL.createObjectURL(file)
+      setPreviewUrl(url)
+      setFormData(prev => ({
+        ...prev,
+        photoFile: file,
+      }))
+    }
+  }
+
+  useEffect(() => () => {
+    if (formData.photoFile && previewUrl) {
+      URL.revokeObjectURL(previewUrl)
+    }
+  }, [formData.photoFile, previewUrl])
+
+  const handleSubmit = async (event) => {
+    event.preventDefault()
+    setIsSubmitting(true)
+    setSubmitError(null)
+    setSubmitSuccess(null)
+
+    try {
+      if (!formData.firstName.trim()) {
+        throw new Error("Informe o primeiro nome do funcionário")
+      }
+      if (!formData.email.trim()) {
+        throw new Error("Informe o e-mail do funcionário")
+      }
+
+      const payload = {
+        ...formData,
+        specialties: formData.specialties
+          ? formData.specialties.split(",").map(item => item.trim()).filter(Boolean)
+          : [],
+      }
+
+      if (isEditing && id) {
+        await updateStaff(id, payload)
+        setSubmitSuccess("Funcionário atualizado com sucesso!")
+      } else {
+        const newId = await createStaff(payload)
+        setSubmitSuccess("Funcionário criado com sucesso!")
+        setTimeout(() => navigate(`/staff/novo/${newId}`), 1200)
+        return
+      }
+
+      setTimeout(() => navigate("/staff"), 1200)
+    } catch (error) {
+      const message = error?.message || "Não foi possível salvar o funcionário."
+      setSubmitError(message)
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  if (isEditing && loading && !currentStaff) {
+    return (
+      <Row>
+        <Col>
+          <Card>
+            <CardBody className="text-center">
+              <Spinner size="sm" className="me-2" /> Carregando funcionário...
+            </CardBody>
+          </Card>
+        </Col>
+      </Row>
+    )
   }
 
   return (
@@ -54,24 +184,37 @@ const NewStaff = ({ setBreadcrumbItems }) => {
         <Col>
           <Card>
             <CardBody>
-              <CardTitle tag="h4">Novo Funcionário</CardTitle>
+              <CardTitle tag="h4">{isEditing ? "Editar Funcionário" : "Novo Funcionário"}</CardTitle>
               <p className="text-muted mb-4">
-                Preencha os dados pessoais, profissionais e endereço do funcionário.
+                {isEditing
+                  ? "Atualize os dados pessoais, profissionais e endereço do funcionário."
+                  : "Preencha os dados pessoais, profissionais e endereço do funcionário."}
               </p>
 
-              <Form>
+              {submitError ? <Alert color="danger" fade={false}>{submitError}</Alert> : null}
+              {submitSuccess ? <Alert color="success" fade={false}>{submitSuccess}</Alert> : null}
+
+              <Form onSubmit={handleSubmit}>
                 <Row className="gy-4">
-                  {/* Seção lateral para foto */}
                   <Col xl={2} lg={3}>
-                    <Card style={{ height: "auto", minHeight: "200px" }}>
+                    <Card style={{ minHeight: "220px" }}>
                       <CardBody className="text-center p-2">
                         <div className="mb-3" style={{ height: "180px", width: "100%" }}>
-                          <img
-                            src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&h=200&fit=crop&crop=face"
-                            alt="Funcionário"
-                            className="w-100 h-100"
-                            style={{ objectFit: "cover", borderRadius: "8px" }}
-                          />
+                          {previewUrl ? (
+                            <img
+                              src={previewUrl}
+                              alt="Pré-visualização"
+                              className="w-100 h-100"
+                              style={{ objectFit: "cover", borderRadius: "8px" }}
+                            />
+                          ) : (
+                            <div
+                              className="w-100 h-100 d-flex align-items-center justify-content-center bg-light"
+                              style={{ borderRadius: "8px", color: "#999" }}
+                            >
+                              Pré-visualização
+                            </div>
+                          )}
                         </div>
                         <Button size="sm" color="primary" tag="label" className="mb-2">
                           Escolher imagem
@@ -79,7 +222,7 @@ const NewStaff = ({ setBreadcrumbItems }) => {
                             type="file"
                             hidden
                             accept="image/png,image/jpeg,image/webp"
-                            onChange={handleInputChange}
+                            onChange={handlePhotoChange}
                           />
                         </Button>
                         <div>
@@ -90,44 +233,38 @@ const NewStaff = ({ setBreadcrumbItems }) => {
                     </Card>
                   </Col>
 
-                  {/* Formulário principal */}
                   <Col xl={10} lg={9}>
                     <div className="mb-4">
                       <h5 className="mb-3">Dados pessoais</h5>
                       <Row>
                         <Col md={4}>
                           <FormGroup className="mb-3">
-                            <Label for="nome">Nome</Label>
+                            <Label for="firstName">Nome</Label>
                             <Input
-                              id="nome"
-                              name="nome"
-                              placeholder="Nome"
-                              value={formData.nome}
-                              onChange={handleInputChange}
+                              id="firstName"
+                              value={formData.firstName}
+                              onChange={(e) => handleFieldChange("firstName", e.target.value)}
                             />
                           </FormGroup>
                         </Col>
                         <Col md={4}>
                           <FormGroup className="mb-3">
-                            <Label for="sobrenome">Sobrenome</Label>
+                            <Label for="lastName">Sobrenome</Label>
                             <Input
-                              id="sobrenome"
-                              name="sobrenome"
-                              placeholder="Sobrenome"
-                              value={formData.sobrenome}
-                              onChange={handleInputChange}
+                              id="lastName"
+                              value={formData.lastName}
+                              onChange={(e) => handleFieldChange("lastName", e.target.value)}
                             />
                           </FormGroup>
                         </Col>
                         <Col md={4}>
                           <FormGroup className="mb-3">
-                            <Label for="sexo">Sexo</Label>
+                            <Label for="gender">Sexo</Label>
                             <Input
-                              id="sexo"
-                              name="sexo"
+                              id="gender"
                               type="select"
-                              value={formData.sexo}
-                              onChange={handleInputChange}
+                              value={formData.gender}
+                              onChange={(e) => handleFieldChange("gender", e.target.value)}
                             >
                               <option value="">Selecione</option>
                               <option value="masculino">Masculino</option>
@@ -141,13 +278,12 @@ const NewStaff = ({ setBreadcrumbItems }) => {
                       <Row>
                         <Col md={4}>
                           <FormGroup className="mb-3">
-                            <Label for="dataNascimento">Data de nascimento</Label>
+                            <Label for="birthDate">Data de nascimento</Label>
                             <Input
-                              id="dataNascimento"
-                              name="dataNascimento"
+                              id="birthDate"
                               type="date"
-                              value={formData.dataNascimento}
-                              onChange={handleInputChange}
+                              value={formData.birthDate}
+                              onChange={(e) => handleFieldChange("birthDate", e.target.value)}
                             />
                           </FormGroup>
                         </Col>
@@ -156,23 +292,21 @@ const NewStaff = ({ setBreadcrumbItems }) => {
                             <Label for="email">Email</Label>
                             <Input
                               id="email"
-                              name="email"
                               type="email"
-                              placeholder="funcionario@email.com"
                               value={formData.email}
-                              onChange={handleInputChange}
+                              onChange={(e) => handleFieldChange("email", e.target.value)}
+                              placeholder="funcionario@email.com"
                             />
                           </FormGroup>
                         </Col>
                         <Col md={4}>
                           <FormGroup className="mb-3">
-                            <Label for="telefone">Telefone</Label>
+                            <Label for="phone">Telefone</Label>
                             <Input
-                              id="telefone"
-                              name="telefone"
+                              id="phone"
+                              value={formData.phone}
+                              onChange={(e) => handleFieldChange("phone", e.target.value)}
                               placeholder="(11) 99999-9999"
-                              value={formData.telefone}
-                              onChange={handleInputChange}
                             />
                           </FormGroup>
                         </Col>
@@ -184,44 +318,43 @@ const NewStaff = ({ setBreadcrumbItems }) => {
                       <Row>
                         <Col md={4}>
                           <FormGroup className="mb-3">
-                            <Label for="cargo">Cargo</Label>
+                            <Label for="role">Cargo</Label>
                             <Input
-                              id="cargo"
-                              name="cargo"
+                              id="role"
                               type="select"
-                              value={formData.cargo}
-                              onChange={handleInputChange}
+                              value={formData.role}
+                              onChange={(e) => handleFieldChange("role", e.target.value)}
                             >
                               <option value="">Selecione</option>
-                              <option value="Professor">Professor</option>
-                              <option value="Coordenador">Coordenador</option>
-                              <option value="Recepcionista">Recepcionista</option>
-                              <option value="Administrador">Administrador</option>
-                              <option value="Estagiario">Estagiário</option>
+                              {roleOptions.map(role => (
+                                <option key={role} value={role}>{role}</option>
+                              ))}
                             </Input>
                           </FormGroup>
                         </Col>
                         <Col md={4}>
                           <FormGroup className="mb-3">
-                            <Label for="dataAdmissao">Data de admissão</Label>
+                            <Label for="status">Status</Label>
                             <Input
-                              id="dataAdmissao"
-                              name="dataAdmissao"
-                              type="date"
-                              value={formData.dataAdmissao}
-                              onChange={handleInputChange}
-                            />
+                              id="status"
+                              type="select"
+                              value={formData.status}
+                              onChange={(e) => handleFieldChange("status", e.target.value)}
+                            >
+                              {statusOptions.map(status => (
+                                <option key={status} value={status}>{status}</option>
+                              ))}
+                            </Input>
                           </FormGroup>
                         </Col>
                         <Col md={4}>
                           <FormGroup className="mb-3">
-                            <Label for="salario">Salário</Label>
+                            <Label for="hireDate">Data de admissão</Label>
                             <Input
-                              id="salario"
-                              name="salario"
-                              placeholder="R$ 0,00"
-                              value={formData.salario}
-                              onChange={handleInputChange}
+                              id="hireDate"
+                              type="date"
+                              value={formData.hireDate}
+                              onChange={(e) => handleFieldChange("hireDate", e.target.value)}
                             />
                           </FormGroup>
                         </Col>
@@ -230,108 +363,25 @@ const NewStaff = ({ setBreadcrumbItems }) => {
                       <Row>
                         <Col md={6}>
                           <FormGroup className="mb-3">
-                            <Label for="especialidades">Especialidades</Label>
+                            <Label for="specialties">Especialidades</Label>
                             <Input
-                              id="especialidades"
-                              name="especialidades"
-                              placeholder="Separe por vírgulas (ex: Natação infantil, Treinamento avançado)"
-                              value={formData.especialidades}
-                              onChange={handleInputChange}
+                              id="specialties"
+                              value={formData.specialties}
+                              onChange={(e) => handleFieldChange("specialties", e.target.value)}
+                              placeholder="Ex: Natação infantil, Hidroginástica"
                             />
+                            <small className="text-muted">Separe múltiplos itens por vírgula.</small>
                           </FormGroup>
                         </Col>
                         <Col md={6}>
                           <FormGroup className="mb-3">
-                            <Label for="informacoesProfissionais">Informações profissionais</Label>
+                            <Label for="notes">Informações profissionais</Label>
                             <Input
-                              id="informacoesProfissionais"
-                              name="informacoesProfissionais"
+                              id="notes"
                               type="textarea"
                               rows="3"
-                              placeholder="Experiência, certificações, observações profissionais"
-                              value={formData.informacoesProfissionais}
-                              onChange={handleInputChange}
-                            />
-                          </FormGroup>
-                        </Col>
-                      </Row>
-                    </div>
-
-                    <div className="mb-4">
-                      <h5 className="mb-3">Endereço</h5>
-                      <Row>
-                        <Col md={4}>
-                          <FormGroup className="mb-3">
-                            <Label for="cep">CEP</Label>
-                            <Input
-                              id="cep"
-                              name="cep"
-                              placeholder="00000-000"
-                              value={formData.cep}
-                              onChange={handleInputChange}
-                            />
-                          </FormGroup>
-                        </Col>
-                        <Col md={4}>
-                          <FormGroup className="mb-3">
-                            <Label for="estado">Estado</Label>
-                            <Input
-                              id="estado"
-                              name="estado"
-                              placeholder="SP"
-                              value={formData.estado}
-                              onChange={handleInputChange}
-                            />
-                          </FormGroup>
-                        </Col>
-                        <Col md={4}>
-                          <FormGroup className="mb-3">
-                            <Label for="cidade">Cidade</Label>
-                            <Input
-                              id="cidade"
-                              name="cidade"
-                              placeholder="São Paulo"
-                              value={formData.cidade}
-                              onChange={handleInputChange}
-                            />
-                          </FormGroup>
-                        </Col>
-                      </Row>
-
-                      <Row>
-                        <Col md={4}>
-                          <FormGroup className="mb-3">
-                            <Label for="bairro">Bairro</Label>
-                            <Input
-                              id="bairro"
-                              name="bairro"
-                              placeholder="Centro"
-                              value={formData.bairro}
-                              onChange={handleInputChange}
-                            />
-                          </FormGroup>
-                        </Col>
-                        <Col md={6}>
-                          <FormGroup className="mb-3">
-                            <Label for="endereco">Endereço</Label>
-                            <Input
-                              id="endereco"
-                              name="endereco"
-                              placeholder="Rua das Flores"
-                              value={formData.endereco}
-                              onChange={handleInputChange}
-                            />
-                          </FormGroup>
-                        </Col>
-                        <Col md={2}>
-                          <FormGroup className="mb-3">
-                            <Label for="numero">Número</Label>
-                            <Input
-                              id="numero"
-                              name="numero"
-                              placeholder="123"
-                              value={formData.numero}
-                              onChange={handleInputChange}
+                              value={formData.notes}
+                              onChange={(e) => handleFieldChange("notes", e.target.value)}
                             />
                           </FormGroup>
                         </Col>
@@ -339,11 +389,12 @@ const NewStaff = ({ setBreadcrumbItems }) => {
                     </div>
 
                     <div className="d-flex justify-content-end gap-2">
-                      <Button color="secondary" outline>
+                      <Button type="button" color="link" className="text-decoration-none" onClick={() => navigate(-1)} disabled={isSubmitting}>
                         Cancelar
                       </Button>
-                      <Button color="primary">
-                        Salvar funcionário
+                      <Button color="primary" type="submit" disabled={isSubmitting}>
+                        {isSubmitting ? <Spinner size="sm" className="me-2" /> : null}
+                        {isEditing ? "Salvar alterações" : "Cadastrar funcionário"}
                       </Button>
                     </div>
                   </Col>

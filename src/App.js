@@ -17,9 +17,13 @@ import NonAuthLayout from "./components/NonAuthLayout"
 
 // Import scss
 import "./assets/scss/theme.scss"
+import "react-toastify/dist/ReactToastify.css"
+
+// Context providers
+import { AppProviders } from "./contexts"
 
 // Import Firebase Configuration file
- import { initFirebaseBackend } from "./helpers/firebase_helper"
+import { initFirebaseBackend } from "./helpers/firebase_helper"
 
 //import fakeBackend from "./helpers/AuthType/fakeBackend"
 
@@ -62,35 +66,35 @@ const App = props => {
 
   const Layout = getLayout()
   return (
-    <React.Fragment>
+    <AppProviders>
       <Routes>
-      {/* Non-authenticated routes */}
-      {authRoutes.map((route, idx) => (
-        <Route
-          key={idx}
-          path={route.path}
-          element={
-            <NonAuthLayout>
-              {route.component}
-          </NonAuthLayout>
-          }
-        />
-      ))}
+        {/* Non-authenticated routes */}
+        {authRoutes.map((route, idx) => (
+          <Route
+            key={idx}
+            path={route.path}
+            element={
+              <NonAuthLayout>
+                {route.component}
+              </NonAuthLayout>
+            }
+          />
+        ))}
 
-      {/* Authenticated routes */}
-      {userRoutes.map((route, idx) => (
-        <Route
-          key={idx}
-          path={route.path}
-          element={
-            <Authmiddleware>
-              <Layout>{route.component}</Layout>
-              </Authmiddleware>              
-          }
-        />
-      ))}
-    </Routes>
-    </React.Fragment>
+        {/* Authenticated routes */}
+        {userRoutes.map((route, idx) => (
+          <Route
+            key={idx}
+            path={route.path}
+            element={
+              <Authmiddleware>
+                <Layout>{route.component}</Layout>
+              </Authmiddleware>
+            }
+          />
+        ))}
+      </Routes>
+    </AppProviders>
   )
 }
 

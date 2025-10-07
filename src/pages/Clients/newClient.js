@@ -1,4 +1,4 @@
-import React, { useState } from "react"
+import React, { useEffect, useState } from "react"
 import PropTypes from "prop-types"
 import { connect } from "react-redux"
 import {
@@ -11,16 +11,26 @@ import {
   FormGroup,
   Label,
   Input,
-  Button
+  Button,
+  Spinner,
+  Alert,
 } from "reactstrap"
 
 import { setBreadcrumbItems } from "../../store/actions"
+import { useClients } from "../../contexts"
 
 const NewClient = ({ setBreadcrumbItems }) => {
   document.title = "Novo Cliente | Painel Swim"
 
+  const { createClient, loading: clientsLoading } = useClients()
+  const [saving, setSaving] = useState(false)
+  const [submitError, setSubmitError] = useState("")
+  const [submitSuccess, setSubmitSuccess] = useState("")
+
   const [formData, setFormData] = useState({
     foto: "",
+    fotoPreview: "",
+    fotoFile: null,
     nome: "",
     sobrenome: "",
     dataNascimento: "",
@@ -38,13 +48,32 @@ const NewClient = ({ setBreadcrumbItems }) => {
     informacoesSaude: ""
   })
 
+  useEffect(() => {
+    const breadcrumbItems = [
+      { title: "Painel Swim", link: "#" },
+      { title: "Clientes", link: "/clients" },
+      { title: "Novo", link: "#" },
+    ]
+    setBreadcrumbItems("Novo Cliente", breadcrumbItems)
+  }, [setBreadcrumbItems])
+
+  useEffect(() => () => {
+    if (formData.fotoPreview) {
+      URL.revokeObjectURL(formData.fotoPreview)
+    }
+  }, [formData.fotoPreview])
+
   const handleInputChange = (e) => {
     const { name, value } = e.target
     setFormData(prev => ({
       ...prev,
       [name]: value
     }))
+    if (submitError) setSubmitError("")
+    if (submitSuccess) setSubmitSuccess("")
   }
+
+  const disableSubmit = saving || clientsLoading
 
   return (
     <React.Fragment>
@@ -57,27 +86,47 @@ const NewClient = ({ setBreadcrumbItems }) => {
                 Preencha os dados pessoais, endereço e informações do cliente.
               </p>
 
-              <Form>
+              <Form onSubmit={(e) => e.preventDefault()}>
                 <Row className="gy-4">
                   {/* Seção lateral para foto */}
                   <Col xl={2} lg={3}>
                     <Card style={{ height: "auto", minHeight: "200px" }}>
                       <CardBody className="text-center p-2">
                         <div className="mb-3" style={{ height: "180px", width: "100%" }}>
-                          <img
-                            src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&h=200&fit=crop&crop=face"
-                            alt="Cliente"
-                            className="w-100 h-100"
-                            style={{ objectFit: "cover", borderRadius: "8px" }}
-                          />
+                          {formData.fotoPreview ? (
+                            <img
+                              src={formData.fotoPreview}
+                              alt="Pré-visualização do cliente"
+                              className="w-100 h-100"
+                              style={{ objectFit: "cover", borderRadius: "8px" }}
+                            />
+                          ) : (
+                            <div className="w-100 h-100 d-flex align-items-center justify-content-center bg-light text-muted" style={{ borderRadius: "8px" }}>
+                              Pré-visualização
+                            </div>
+                          )}
                         </div>
-                        <Button size="sm" color="primary" tag="label" className="mb-2">
+                        <Button size="sm" color="primary" tag="label" className="mb-2" disabled={disableSubmit}>
                           Escolher imagem
                           <Input
                             type="file"
                             hidden
                             accept="image/png,image/jpeg,image/webp"
-                            onChange={handleInputChange}
+                            onChange={(event) => {
+                              const file = event.target.files?.[0]
+                              if (!file) return
+                              if (formData.fotoFile && formData.fotoPreview) {
+                                URL.revokeObjectURL(formData.fotoPreview)
+                              }
+                              const preview = URL.createObjectURL(file)
+                              setFormData(prev => ({
+                                ...prev,
+                                fotoFile: file,
+                                fotoPreview: preview,
+                              }))
+                              if (submitError) setSubmitError("")
+                              if (submitSuccess) setSubmitSuccess("")
+                            }}
                           />
                         </Button>
                         <div>
@@ -305,6 +354,126 @@ const NewClient = ({ setBreadcrumbItems }) => {
                     </div>
                   </Col>
                 </Row>
+
+                {submitError ? (
+                  <Alert color="danger" fade={false} className="mt-3">
+                    {submitError}
+                  </Alert>
+                ) : null}
+
+                {submitSuccess ? (
+                  <Alert color="success" fade={false} className="mt-3">
+                    {submitSuccess}
+                  </Alert>
+                ) : null}
+
+                <div className="d-flex justify-content-end gap-2 mt-4">
+                  <Button color="secondary" type="button" disabled={disableSubmit} onClick={() => {
+                    if (formData.fotoPreview) {
+                      URL.revokeObjectURL(formData.fotoPreview)
+                    }
+                    setFormData({
+                      foto: "",
+                      fotoPreview: "",
+                      fotoFile: null,
+                      nome: "",
+                      sobrenome: "",
+                      dataNascimento: "",
+                      sexo: "",
+                      email: "",
+                      telefone: "",
+                      cep: "",
+                      estado: "",
+                      cidade: "",
+                      bairro: "",
+                      endereco: "",
+                      numero: "",
+                      responsavel: "",
+                      telefoneResponsavel: "",
+                      informacoesSaude: "",
+                    })
+                    setSubmitError("")
+                    setSubmitSuccess("")
+                  }}>
+                    Limpar
+                  </Button>
+                  <Button color="primary" type="button" disabled={disableSubmit} onClick={async () => {
+                    setSubmitError("")
+                    setSubmitSuccess("")
+
+                    if (!formData.nome.trim()) {
+                      setSubmitError("Informe o nome do cliente.")
+                      return
+                    }
+
+                    if (!formData.email.trim()) {
+                      setSubmitError("Informe o e-mail do cliente.")
+                      return
+                    }
+
+                    try {
+                      setSaving(true)
+
+                      await createClient({
+                        firstName: formData.nome.trim(),
+                        lastName: formData.sobrenome.trim(),
+                        email: formData.email.trim(),
+                        phone: formData.telefone.trim(),
+                        birthDate: formData.dataNascimento ? new Date(formData.dataNascimento) : null,
+                        status: "ativo",
+                        gender: formData.sexo,
+                        address: {
+                          cep: formData.cep,
+                          estado: formData.estado,
+                          cidade: formData.cidade,
+                          bairro: formData.bairro,
+                          rua: formData.endereco,
+                          numero: formData.numero,
+                        },
+                        responsavel: {
+                          nome: formData.responsavel,
+                          telefone: formData.telefoneResponsavel,
+                        },
+                        informacoesSaude: formData.informacoesSaude,
+                        photoFile: formData.fotoFile,
+                        photoUrl: formData.foto,
+                      })
+
+                      setSubmitSuccess("Cliente criado com sucesso!")
+                      if (formData.fotoPreview) {
+                        URL.revokeObjectURL(formData.fotoPreview)
+                      }
+                      setFormData({
+                        foto: "",
+                        fotoPreview: "",
+                        fotoFile: null,
+                        nome: "",
+                        sobrenome: "",
+                        dataNascimento: "",
+                        sexo: "",
+                        email: "",
+                        telefone: "",
+                        cep: "",
+                        estado: "",
+                        cidade: "",
+                        bairro: "",
+                        endereco: "",
+                        numero: "",
+                        responsavel: "",
+                        telefoneResponsavel: "",
+                        informacoesSaude: "",
+                      })
+                    } catch (error) {
+                      const message = error?.message || "Não foi possível salvar o cliente."
+                      setSubmitError(message)
+                    } finally {
+                      setSaving(false)
+                    }
+                  }}>
+                    {saving ? <Spinner size="sm" className="me-2" /> : null}
+                    Salvar Cliente
+                  </Button>
+                </div>
               </Form>
             </CardBody>
           </Card>

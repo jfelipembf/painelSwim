@@ -18,7 +18,7 @@ import {
 } from "reactstrap"
 
 import { setBreadcrumbItems } from "../../store/actions"
-import { mockActivities } from "../../data/activitiesData"
+import { useActivities } from "../../contexts"
 
 // Opções de status
 const statusOptions = [
@@ -34,6 +34,8 @@ const CreateActivity = ({ setBreadcrumbItems }) => {
 
   document.title = isEditing ? "Editar Atividade | Painel Swim" : "Nova Atividade | Painel Swim"
 
+  const { activities, createActivity, updateActivity } = useActivities()
+
   // Estados do formulário
   const [formValues, setFormValues] = useState({
     name: "",
@@ -43,6 +45,7 @@ const CreateActivity = ({ setBreadcrumbItems }) => {
     imageUrl: "",
     imageFile: null
   })
+  const [previewUrl, setPreviewUrl] = useState("")
 
   // Estados de objetivos e tópicos
   const [objectives, setObjectives] = useState([
@@ -74,22 +77,34 @@ const CreateActivity = ({ setBreadcrumbItems }) => {
   // Carregar dados da atividade se estiver editando
   useEffect(() => {
     if (isEditing && id) {
-      const activity = mockActivities.find(a => a.id === parseInt(id))
+      const activity = activities.find(item => item.id === id)
       if (activity) {
         setFormValues({
-          name: activity.nome,
-          description: activity.descricao,
-          status: activity.status,
-          color: activity.cor,
-          imageUrl: activity.imagem,
-          imageFile: null
+          name: activity.name || "",
+          description: activity.description || "",
+          status: activity.status || "ativo",
+          color: activity.color || "#007bff",
+          imageUrl: activity.imageUrl || "",
+          imageFile: null,
         })
 
-        // Se a atividade tiver objetivos, carregar também
-        // Por enquanto, manter os objetivos padrão
+        setPreviewUrl(activity.imageUrl || "")
+
+        if (Array.isArray(activity.objectives) && activity.objectives.length) {
+          setObjectives(
+            activity.objectives.map((objective, index) => ({
+              id: objective.id || generateId() + index,
+              name: objective.name || "",
+              description: objective.description || "",
+              topics: Array.isArray(objective.topics) && objective.topics.length
+                ? objective.topics.map(topic => topic.name || topic)
+                : [""],
+            }))
+          )
+        }
       }
     }
-  }, [isEditing, id])
+  }, [activities, isEditing, id])
 
   // Handlers para campos gerais
   const handleGeneralFieldChange = (e) => {
@@ -104,12 +119,31 @@ const CreateActivity = ({ setBreadcrumbItems }) => {
   const handleImageChange = (e) => {
     const file = e.target.files[0]
     if (file) {
+      if (formValues.imageFile && previewUrl) {
+        URL.revokeObjectURL(previewUrl)
+      }
       setFormValues(prev => ({
         ...prev,
-        imageFile: file
+        imageFile: file,
       }))
+      const objectUrl = URL.createObjectURL(file)
+      setPreviewUrl(objectUrl)
     }
   }
+
+  useEffect(() => {
+    if (!formValues.imageFile && formValues.imageUrl) {
+      setPreviewUrl(formValues.imageUrl)
+    }
+  }, [formValues.imageFile, formValues.imageUrl])
+
+  useEffect(() => {
+    return () => {
+      if (formValues.imageFile && previewUrl) {
+        URL.revokeObjectURL(previewUrl)
+      }
+    }
+  }, [formValues.imageFile, previewUrl])
 
   // Handlers para objetivos
   const handleAddObjective = () => {
@@ -168,23 +202,52 @@ const CreateActivity = ({ setBreadcrumbItems }) => {
   }
 
   // Handler de submit
-  const handleSubmit = async (e) => {
-    e.preventDefault()
+  const handleSubmit = async (event) => {
+    event.preventDefault()
 
     setIsSubmitting(true)
     setSubmitError(null)
+    setSubmitSuccess(null)
 
     try {
-      // Simular API call
-      await new Promise(resolve => setTimeout(resolve, 2000))
+      if (!formValues.name.trim()) {
+        throw new Error("Informe o nome da atividade")
+      }
 
-      setSubmitSuccess(isEditing ? "Atividade atualizada com sucesso!" : "Atividade criada com sucesso!")
-      setTimeout(() => {
-        navigate("/activities")
-      }, 1500)
+      const payload = {
+        name: formValues.name.trim(),
+        description: formValues.description.trim(),
+        status: formValues.status,
+        color: formValues.color,
+        imageUrl: formValues.imageUrl || "",
+        imageFile: formValues.imageFile || null,
+        objectives: objectives.map((objective, index) => ({
+          id: objective.id || generateId() + index,
+          name: objective.name,
+          description: objective.description,
+          topics: objective.topics
+            .filter(topic => topic && topic.trim())
+            .map((topic, topicIndex) => ({
+              id: `${objective.id || index}-${topicIndex}`,
+              name: topic,
+            })),
+        })),
+      }
 
-    } catch (error) {
-      setSubmitError("Erro ao salvar atividade. Tente novamente.")
+      if (isEditing && id) {
+        await updateActivity(id, payload)
+        setSubmitSuccess("Atividade atualizada com sucesso!")
+      } else {
+        const newId = await createActivity(payload)
+        setSubmitSuccess("Atividade criada com sucesso!")
+        setTimeout(() => navigate(`/activities/novo/${newId}`), 1200)
+        return
+      }
+
+      setTimeout(() => navigate("/activities"), 1200)
+    } catch (err) {
+      const message = err?.message || "Erro ao salvar atividade. Tente novamente."
+      setSubmitError(message)
     } finally {
       setIsSubmitting(false)
     }
@@ -205,8 +268,8 @@ const CreateActivity = ({ setBreadcrumbItems }) => {
               </p>
 
 
-              {submitError ? <Alert color="danger">{submitError}</Alert> : null}
-              {submitSuccess ? <Alert color="success">{submitSuccess}</Alert> : null}
+              {submitError ? <Alert color="danger" fade={false}>{submitError}</Alert> : null}
+              {submitSuccess ? <Alert color="success" fade={false}>{submitSuccess}</Alert> : null}
 
 
               <Form onSubmit={handleSubmit}>
@@ -215,12 +278,21 @@ const CreateActivity = ({ setBreadcrumbItems }) => {
                     <Card style={{ height: "auto", minHeight: "200px" }}>
                       <CardBody className="text-center p-2">
                         <div className="mb-3" style={{ height: "180px", width: "100%" }}>
-                          <img
-                            src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&h=200&fit=crop&crop=face"
-                            alt="Atividade"
-                            className="w-100 h-100"
-                            style={{ objectFit: "cover", borderRadius: "8px" }}
-                          />
+                          {previewUrl ? (
+                            <img
+                              src={previewUrl}
+                              alt="Pré-visualização da atividade"
+                              className="w-100 h-100"
+                              style={{ objectFit: "cover", borderRadius: "8px" }}
+                            />
+                          ) : (
+                            <div
+                              className="w-100 h-100 d-flex align-items-center justify-content-center bg-light"
+                              style={{ borderRadius: "8px", color: "#999" }}
+                            >
+                              Pré-visualização
+                            </div>
+                          )}
                         </div>
                         <Button size="sm" color="primary" tag="label" className="mb-2">
                           Escolher imagem

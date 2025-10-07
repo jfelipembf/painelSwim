@@ -8,31 +8,41 @@ import {
   formatDisplayDate,
   isDateToday
 } from "../pages/Grade/grade.domain"
-import events from "../data/EventsData"
+import staticEvents from "../data/EventsData"
 
-export const useGrade = () => {
+export const useGrade = ({ initialDate, initialFilter = "todos", events, onEventsChange } = {}) => {
   // Estado da grade
-  const [currentDate, setCurrentDate] = useState(new Date())
+  const [currentDate, setCurrentDate] = useState(() => initialDate || new Date())
   const [selectedEvent, setSelectedEvent] = useState(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [filteredEvents, setFilteredEvents] = useState([])
-  const [activeFilter, setActiveFilter] = useState("todos")
+  const [eventSource, setEventSource] = useState(() => (
+    Array.isArray(events) ? events : staticEvents
+  ))
+  const [activeFilter, setActiveFilter] = useState(initialFilter)
 
   // Calcular datas da semana
   const weekDates = calculateWeekDates(currentDate)
 
   // Filtrar eventos baseado no filtro ativo
   useEffect(() => {
-    let weekEvents = events.filter(event => {
-      // Por enquanto, mostrar todos os eventos
-      // Futuramente pode filtrar por semana específica
-      return true
-    })
+    const sourceEvents = Array.isArray(eventSource) ? eventSource : staticEvents
+    let weekEvents = sourceEvents.filter(event => true)
 
     // Aplicar filtro de período
     const filtered = filterEventsByPeriod(weekEvents, activeFilter)
     setFilteredEvents(filtered)
-  }, [currentDate, activeFilter])
+
+    if (onEventsChange) {
+      onEventsChange(filtered)
+    }
+  }, [eventSource, activeFilter, onEventsChange])
+
+  useEffect(() => {
+    if (Array.isArray(events)) {
+      setEventSource(events)
+    }
+  }, [events])
 
   // Navegação entre semanas
   const goToPreviousWeek = () => {
@@ -99,6 +109,10 @@ export const useGrade = () => {
     getEventsForSlot,
     formatDate,
     isToday,
-    getWeekRangeText
+    getWeekRangeText,
+
+    // Controle de eventos externos
+    setEventSource,
+    setCurrentDate,
   }
 }

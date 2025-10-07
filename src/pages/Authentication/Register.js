@@ -7,7 +7,7 @@ import logoSwim from "../../assets/images/logoSwim.png";
 import logoIcon from "../../assets/images/logoIcon.png";
 
 // action
-import { registerUser, apiError } from "../../store/actions";
+import { registerUser } from "../../store/actions";
 
 //redux
 import { useSelector, useDispatch } from "react-redux";
@@ -59,10 +59,6 @@ const Register = props => {
     registrationError, success
     // loading
   } = useSelector(AccountProperties);
-
-  useEffect(() => {
-    dispatch(apiError(""));
-  }, [dispatch]);
 
 useEffect(() => {
   success && setTimeout(() => navigate("/login"), 2000)

@@ -1,4 +1,4 @@
-import React, { useState } from "react"
+import React, { useEffect, useMemo, useState } from "react"
 import PropTypes from "prop-types"
 import { connect } from "react-redux"
 import {
@@ -11,45 +11,24 @@ import {
   Label,
   Input,
   Button,
-  Alert
+  Alert,
+  Spinner,
 } from "reactstrap"
 import { setBreadcrumbItems } from "../../store/actions"
 import { useBreadcrumbs } from "../../hooks"
 import { WEEK_DAYS } from "../../constants/weekdays"
 import WeeklyCalendar from "../../components/WeeklyCalendar"
+import { useActivities, useAreas, useSchedule, useStaff } from "../../contexts"
+import { toast } from "react-toastify"
 
-// Dados mockados locais
-import events from "../../data/EventsData"
-
-// Constantes de atividades e professores extraídas dos eventos
-const activities = [
-  { id: 1, name: "Hidroginástica" },
-  { id: 2, name: "Natação Adulto" },
-  { id: 3, name: "Nado Livre" },
-  { id: 4, name: "Funcional Aquático" },
-  { id: 5, name: "Natação Infantil" },
-  { id: 6, name: "Natação Estágio 1" },
-]
-
-const teachers = [
-  { id: 1, name: "Filipe Macedo" },
-  { id: 2, name: "Equipe A2" },
-  { id: 3, name: "Equipe Kids" },
-  { id: 4, name: "Zuleide" },
-]
-
-// Função auxiliar para calcular datas da semana
-const calculateWeekDates = (currentDate) => {
-  const dates = []
-  const startOfWeek = new Date(currentDate)
-  startOfWeek.setDate(currentDate.getDate() - currentDate.getDay()) // Domingo
-
-  for (let i = 0; i < 7; i++) {
-    const date = new Date(startOfWeek)
-    date.setDate(startOfWeek.getDate() + i)
-    dates.push(date)
-  }
-  return dates
+const formatDateInput = (value) => {
+  if (!value) return ''
+  const date = value instanceof Date ? value : new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
 }
 
 const ClassesList = ({ setBreadcrumbItems }) => {
@@ -58,9 +37,42 @@ const ClassesList = ({ setBreadcrumbItems }) => {
   // Configurar breadcrumbs usando hook customizado
   useBreadcrumbs(setBreadcrumbItems, "Turmas")
 
+  const { activities, loading: activitiesLoading } = useActivities()
+  const { areas, loading: areasLoading } = useAreas()
+  const { staff: staffMembers, loading: staffLoading } = useStaff()
+  const {
+    createClass,
+    updateClass,
+    scheduleLoading,
+    selectedEvent,
+    closeModal,
+  } = useSchedule()
+
+  const activityOptions = useMemo(() => activities.map(activity => ({
+    id: activity.id,
+    name: activity.name,
+    color: activity.color,
+  })), [activities])
+
+  const findActivity = (activityId) => activityOptions.find(item => String(item.id) === String(activityId))
+  const areaOptions = useMemo(() => areas.map(area => ({
+    id: area.id,
+    name: area.name || area.meta?.nome || "Área",
+    status: area.status,
+  })), [areas])
+  const findArea = (areaId) => areaOptions.find(item => String(item.id) === String(areaId))
+  const teacherOptions = useMemo(() => staffMembers.map(member => ({
+    id: member.id,
+    name: `${member.firstName || ""} ${member.lastName || ""}`.trim() || member.email,
+    specialty: Array.isArray(member.specialties) ? member.specialties.join(", ") : member.notes,
+  })), [staffMembers])
+
+  const findTeacher = (teacherId) => teacherOptions.find(teacher => String(teacher.id) === String(teacherId))
+
   // Estado local do formulário
   const [formData, setFormData] = useState({
     activityId: '',
+    areaId: '',
     teacherId: '',
     weekDays: [],
     startTime: '',
@@ -70,20 +82,73 @@ const ClassesList = ({ setBreadcrumbItems }) => {
     maxCapacity: ''
   })
 
-  const [success, setSuccess] = useState('')
+  const [submitError, setSubmitError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [editingEvent, setEditingEvent] = useState(null)
+  const [editingCapacityFilled, setEditingCapacityFilled] = useState(0)
+
+  const getFirstName = (value) => {
+    if (!value || typeof value !== 'string') return ''
+    const parts = value.trim().split(/\s+/).filter(Boolean)
+    return parts[0] || value.trim()
+  }
+
+  useEffect(() => {
+    if (selectedEvent?.meta) {
+      const meta = selectedEvent.meta
+      setEditingEvent(meta)
+      setEditingCapacityFilled(meta?.capacity?.filled ?? 0)
+      setFormData({
+        activityId: meta.activityId || '',
+        areaId: meta.areaId || '',
+        teacherId: meta.staffId || meta.teacherId || '',
+        weekDays: typeof meta.dayOfWeek === 'number' ? [meta.dayOfWeek] : [],
+        startTime: meta.startTime || '',
+        endTime: meta.endTime || '',
+        startDate: formatDateInput(meta.startDate),
+        endDate: formatDateInput(meta.endDate),
+        maxCapacity: meta.capacity?.total ? String(meta.capacity.total) : '',
+      })
+      setSubmitError('')
+    }
+  }, [selectedEvent])
+
+  useEffect(() => {
+    if (!selectedEvent) {
+      setEditingEvent(null)
+      setEditingCapacityFilled(0)
+    }
+  }, [selectedEvent])
+
+  const parseDate = (value) => {
+    if (!value) return null
+    const [year, month, day] = value.split('-').map(Number)
+    if (!year || !month || !day) return null
+    return new Date(year, month - 1, day)
+  }
+
+  const adjustDateToWeekDay = (baseDate, weekDayIndex) => {
+    if (!baseDate) return null
+    const date = new Date(baseDate)
+    const diff = (weekDayIndex - date.getDay() + 7) % 7
+    date.setDate(date.getDate() + diff)
+    return date
+  }
 
   // Selecionar/desselecionar dia da semana
   const handleWeekDayToggle = (dayId) => {
     const newWeekDays = formData.weekDays.includes(dayId)
       ? formData.weekDays.filter(id => id !== dayId)
-      : [...formData.weekDays, dayId]
+      : editingEvent
+        ? [dayId]
+        : [...formData.weekDays, dayId]
 
     setFormData(prev => ({
       ...prev,
       weekDays: newWeekDays
     }))
     // Limpar mensagem de sucesso
-    if (success) setSuccess('')
+    if (submitError) setSubmitError('')
   }
 
   // Atualizar campo do formulário
@@ -93,72 +158,154 @@ const ClassesList = ({ setBreadcrumbItems }) => {
       [field]: value
     }))
     // Limpar mensagem de sucesso
-    if (success) setSuccess('')
-  }
-
-  // Preencher formulário com dados do evento selecionado
-  const handleEventSelect = (event) => {
-    if (event) {
-      console.log('Evento selecionado:', event)
-
-      // Mapear atividade baseada no título do evento
-      let activity = activities.find(a => event.title.includes(a.name))
-      if (!activity) {
-        // Mapeamentos específicos para atividades
-        if (event.title.includes('Hidroginástica')) activity = activities.find(a => a.name === 'Hidroginástica')
-        else if (event.title.includes('Natação Adulto') || event.title.includes('Natação Infantil') || event.title.includes('Natação Estágio')) activity = activities.find(a => a.name === 'Natação Adulto')
-        else if (event.title.includes('Nado Livre')) activity = activities.find(a => a.name === 'Nado Livre')
-        else if (event.title.includes('Funcional Aquático')) activity = activities.find(a => a.name === 'Funcional Aquático')
-      }
-
-      // Mapear professor
-      let teacher = teachers.find(t => t.name === event.teacher)
-      if (!teacher) {
-        // Mapeamentos específicos para professores
-        if (event.teacher === 'Equipe A2') teacher = teachers.find(t => t.name === 'Equipe A2')
-        else if (event.teacher === 'Equipe Kids') teacher = teachers.find(t => t.name === 'Equipe Kids')
-        else if (event.teacher === 'Zuleide') teacher = teachers.find(t => t.name === 'Zuleide')
-        else teacher = teachers.find(t => t.name === 'Filipe Macedo') // fallback
-      }
-
-      // Calcular horário de fim baseado no slot (adiciona 45 minutos)
-      const [hours, minutes] = event.slot.split(':').map(Number)
-      const startDateTime = new Date()
-      startDateTime.setHours(hours, minutes, 0, 0)
-      const endDateTime = new Date(startDateTime)
-      endDateTime.setMinutes(endDateTime.getMinutes() + 45)
-
-      // Preencher formulário com dados do evento
-      setFormData({
-        activityId: activity ? activity.id.toString() : '',
-        teacherId: teacher ? teacher.id.toString() : '',
-        weekDays: [event.dayIndex], // Apenas o dia do evento
-        startTime: event.slot,
-        endTime: `${endDateTime.getHours().toString().padStart(2, '0')}:${endDateTime.getMinutes().toString().padStart(2, '0')}`,
-        startDate: '', // Não temos data específica nos eventos
-        endDate: '', // Não temos data específica nos eventos
-        maxCapacity: event.capacity ? event.capacity.total.toString() : ''
-      })
-
-      setSuccess('')
-    }
+    if (submitError) setSubmitError('')
   }
 
   // Salvar turma (simulação)
   const handleSave = () => {
-    // Simulação de salvamento
-    setSuccess('Turma salva com sucesso!')
+    setSubmitError('')
 
-    // Limpar formulário após salvar
-    setTimeout(() => {
-      handleClear()
-    }, 2000)
+    if (!formData.activityId) {
+      setSubmitError('Selecione uma atividade para continuar.')
+      return
+    }
+
+    if (!formData.teacherId) {
+      setSubmitError('Selecione um professor.')
+      return
+    }
+
+    if (!formData.areaId) {
+      setSubmitError('Selecione uma área.')
+      return
+    }
+
+    if (!formData.weekDays.length) {
+      setSubmitError('Escolha pelo menos um dia da semana.')
+      return
+    }
+
+    if (editingEvent && formData.weekDays.length !== 1) {
+      setSubmitError('Selecione exatamente um dia da semana para editar a turma.')
+      return
+    }
+
+    if (!formData.startDate || !formData.startTime) {
+      setSubmitError('Informe data e horário de início.')
+      return
+    }
+
+    const activity = findActivity(formData.activityId)
+    const teacher = findTeacher(formData.teacherId)
+    const area = findArea(formData.areaId)
+
+    if (!activity) {
+      setSubmitError('Atividade selecionada não encontrada.')
+      return
+    }
+
+    if (!teacher) {
+      setSubmitError('Funcionário selecionado não encontrado.')
+      return
+    }
+
+    if (!area) {
+      setSubmitError('Área selecionada não encontrada.')
+      return
+    }
+
+    const baseDate = parseDate(formData.startDate)
+
+    setSaving(true)
+
+    const endDateParsed = parseDate(formData.endDate)
+
+    if (editingEvent) {
+      const targetDay = formData.weekDays[0]
+      const classDate = adjustDateToWeekDay(baseDate, targetDay)
+      const payload = {
+        activityId: activity.id,
+        activityName: activity.name,
+        activityColor: activity.color,
+        areaId: area.id,
+        areaName: area.name,
+        location: area.name,
+        staffId: teacher ? teacher.id : null,
+        teacherId: teacher ? teacher.id : null,
+        teacher: teacher ? getFirstName(teacher.name) : '',
+        staffName: teacher ? teacher.name : '',
+        dayOfWeek: targetDay,
+        startTime: formData.startTime,
+        endTime: formData.endTime || "",
+        startDate: classDate || null,
+        endDate: endDateParsed || null,
+        capacity: {
+          filled: editingCapacityFilled,
+          total: Number(formData.maxCapacity) || 0,
+        },
+      }
+
+      updateClass(editingEvent.id, payload)
+        .then(() => {
+          toast.success('Turma atualizada com sucesso!')
+          handleClear()
+        })
+        .catch((error) => {
+          const message = error?.message || 'Erro ao atualizar a turma. Tente novamente.'
+          setSubmitError(message)
+        })
+        .finally(() => {
+          setSaving(false)
+        })
+      return
+    }
+
+    const promises = formData.weekDays.map(async (weekDay) => {
+      const classDate = adjustDateToWeekDay(baseDate, weekDay)
+      if (!classDate) return
+
+      await createClass({
+        activityId: activity.id,
+        activityName: activity.name,
+        activityColor: activity.color,
+        areaId: area.id,
+        areaName: area.name,
+        location: area.name,
+        staffId: teacher ? teacher.id : null,
+        teacherId: teacher ? teacher.id : null,
+        teacher: teacher ? getFirstName(teacher.name) : '',
+        staffName: teacher ? teacher.name : '',
+        dayOfWeek: weekDay,
+        startTime: formData.startTime,
+        endTime: formData.endTime || "",
+        startDate: classDate || null,
+        endDate: endDateParsed || null,
+        capacity: {
+          filled: 0,
+          total: Number(formData.maxCapacity) || 0,
+        },
+      })
+    })
+
+    Promise.all(promises.filter(Boolean))
+      .then(() => {
+        toast.success('Turma salva com sucesso!')
+        handleClear()
+      })
+      .catch((error) => {
+        const message = error?.message || 'Erro ao salvar a turma. Tente novamente.'
+        setSubmitError(message)
+      })
+      .finally(() => {
+        setSaving(false)
+      })
   }
 
   // Limpar formulário
   const handleClear = () => {
     setFormData({
       activityId: '',
+      areaId: '',
       teacherId: '',
       weekDays: [],
       startTime: '',
@@ -167,7 +314,10 @@ const ClassesList = ({ setBreadcrumbItems }) => {
       endDate: '',
       maxCapacity: ''
     })
-    setSuccess('')
+    setSubmitError('')
+    setEditingEvent(null)
+    setEditingCapacityFilled(0)
+    if (closeModal) closeModal()
   }
 
   return (
@@ -175,14 +325,24 @@ const ClassesList = ({ setBreadcrumbItems }) => {
       <Row>
         <Col>
           <Card>
-            <CardHeader className="bg-light">
-              <h5 className="mb-0">Nova Turma</h5>
+            <CardHeader className="bg-light d-flex justify-content-between align-items-center">
+              <h5 className="mb-0">{editingEvent ? "Editar Turma" : "Nova Turma"}</h5>
+              <Button
+                type="button"
+                color="link"
+                className="text-decoration-none p-0"
+                onClick={handleClear}
+                title="Limpar formulário"
+                aria-label="Limpar formulário"
+              >
+                <i className="mdi mdi-broom fs-4" />
+              </Button>
             </CardHeader>
             <CardBody>
               <form onSubmit={(e) => e.preventDefault()}>
                 <Row className="g-3">
                   {/* Atividade e Professor */}
-                  <Col md={6}>
+                  <Col md={4}>
                     <FormGroup>
                       <Label htmlFor="activityId" className="form-label">
                         Atividade
@@ -190,13 +350,14 @@ const ClassesList = ({ setBreadcrumbItems }) => {
                       <Input
                         id="activityId"
                         type="select"
+                        disabled={activitiesLoading}
                         value={formData.activityId}
                         onChange={(e) => {
                           handleFieldChange('activityId', e.target.value)
                         }}
                       >
                         <option value="">Selecione uma atividade</option>
-                        {activities.map(activity => (
+                        {activityOptions.map(activity => (
                           <option key={activity.id} value={activity.id}>
                             {activity.name}
                           </option>
@@ -205,7 +366,7 @@ const ClassesList = ({ setBreadcrumbItems }) => {
                     </FormGroup>
                   </Col>
 
-                  <Col md={6}>
+                  <Col md={4}>
                     <FormGroup>
                       <Label htmlFor="teacherId" className="form-label">
                         Professor
@@ -213,15 +374,46 @@ const ClassesList = ({ setBreadcrumbItems }) => {
                       <Input
                         id="teacherId"
                         type="select"
+                        disabled={staffLoading}
                         value={formData.teacherId}
                         onChange={(e) => {
                           handleFieldChange('teacherId', e.target.value)
                         }}
                       >
                         <option value="">Selecione um professor</option>
-                        {teachers.map(teacher => (
+                        {!staffLoading && teacherOptions.length === 0 ? (
+                          <option disabled>Cadastre um funcionário na área de Staff</option>
+                        ) : null}
+                        {teacherOptions.map(teacher => (
                           <option key={teacher.id} value={teacher.id}>
-                            {teacher.name} - {teacher.specialty}
+                            {teacher.name}{teacher.specialty ? ` - ${teacher.specialty}` : ""}
+                          </option>
+                        ))}
+                      </Input>
+                    </FormGroup>
+                  </Col>
+
+                  <Col md={4}>
+                    <FormGroup>
+                      <Label htmlFor="areaId" className="form-label">
+                        Área
+                      </Label>
+                      <Input
+                        id="areaId"
+                        type="select"
+                        disabled={areasLoading}
+                        value={formData.areaId}
+                        onChange={(e) => {
+                          handleFieldChange('areaId', e.target.value)
+                        }}
+                      >
+                        <option value="">Selecione uma área</option>
+                        {!areasLoading && areaOptions.length === 0 ? (
+                          <option disabled>Cadastre uma área antes de criar turmas</option>
+                        ) : null}
+                        {areaOptions.map(areaOption => (
+                          <option key={areaOption.id} value={areaOption.id}>
+                            {areaOption.name}{areaOption.status && areaOption.status !== 'ativo' ? ` (${areaOption.status})` : ''}
                           </option>
                         ))}
                       </Input>
@@ -352,12 +544,12 @@ const ClassesList = ({ setBreadcrumbItems }) => {
                   </Col>
                 </Row>
 
-                {/* Sucesso */}
-                {success && (
-                  <Alert color="success" className="mt-3">
-                    {success}
+                {submitError && (
+                  <Alert color="danger" className="mt-3" fade={false}>
+                    {submitError}
                   </Alert>
                 )}
+
 
                 {/* Botões */}
                 <div className="d-flex gap-2 mt-4">
@@ -365,13 +557,16 @@ const ClassesList = ({ setBreadcrumbItems }) => {
                     type="button"
                     color="primary"
                     onClick={handleSave}
+                    disabled={saving || scheduleLoading || activitiesLoading || staffLoading || areasLoading}
                   >
+                    {saving ? <Spinner size="sm" className="me-2" /> : null}
                     Salvar Turma
                   </Button>
                   <Button
                     type="button"
                     color="secondary"
                     onClick={handleClear}
+                    disabled={saving}
                   >
                     Limpar
                   </Button>
@@ -381,27 +576,7 @@ const ClassesList = ({ setBreadcrumbItems }) => {
           </Card>
 
           {/* Componente de Grade - Visualização básica */}
-          <WeeklyCalendar
-            weekDates={calculateWeekDates(new Date())}
-            events={[]}
-            activeFilter="todos"
-            onFilterChange={() => {}} // Sem funcionalidade
-            onPreviousWeek={() => {}}
-            onNextWeek={() => {}}
-            onEventSelect={handleEventSelect}
-            formatDate={(date) => date.toLocaleDateString('pt-BR')}
-            isToday={(date) => new Date().toDateString() === date.toDateString()}
-            getEventsForSlot={(dayIndex, timeSlot) => {
-              // dayIndex vem como 0-6 (domingo-sábado do WeeklyCalendar)
-              // EventsData usa 1-7 onde 1=segunda, 2=terça, ..., 7=domingo
-              // Precisamos mapear: 0(domingo)=7, 1(segunda)=1, 2(terça)=2, ..., 6(sábado)=6
-              const eventDayIndex = dayIndex === 0 ? 7 : dayIndex
-              return events.filter(event =>
-                event.dayIndex === eventDayIndex && event.slot === timeSlot
-              )
-            }}
-            getWeekRangeText={() => "Semana Atual"}
-          />
+          <WeeklyCalendar />
         </Col>
       </Row>
     </React.Fragment>

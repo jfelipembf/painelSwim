@@ -11,91 +11,18 @@ import {
   ModalHeader,
   ModalBody,
 } from "reactstrap"
-  import EvaluationChart from "./chart/EvaluationChart"
+import EvaluationChart from "./chart/EvaluationChart"
 
 const WINDOW_SIZE = 3
 
-const AvaliacoesTab = ({ clienteId }) => {
+const AvaliacoesTab = ({ clienteId, client }) => {
   const [expandedAtividades, setExpandedAtividades] = useState({})
   const [startIndex, setStartIndex] = useState(0)
   const [chartOpen, setChartOpen] = useState(false)
   const [chartTopico, setChartTopico] = useState(null)
 
-  // Dados mockados seguindo estrutura hierárquica
-  const mockAvaliacoes = {
-    atividades: [
-      {
-        id: 1,
-        nome: "Natação Adulto",
-        objetivos: [
-          {
-            id: 1,
-            nome: "Adaptação à Água",
-            topicos: [
-              {
-                id: 1,
-                nome: "Entrada na piscina",
-                historicoAvaliacoes: [
-                  { data: "2024-01-15", avaliacao: "iniciante" },
-                  { data: "2024-04-15", avaliacao: "regular" },
-                  { data: "2024-07-15", avaliacao: "bom" },
-                  { data: "2024-10-15", avaliacao: "muito_bom" },
-                ],
-              },
-              {
-                id: 2,
-                nome: "Flutuação básica",
-                historicoAvaliacoes: [
-                  { data: "2024-01-15", avaliacao: "nao_avaliado" },
-                  { data: "2024-04-15", avaliacao: "iniciante" },
-                  { data: "2024-07-15", avaliacao: "regular" },
-                  { data: "2024-10-15", avaliacao: "bom" },
-                ],
-              },
-            ],
-          },
-          {
-            id: 2,
-            nome: "Respiração",
-            topicos: [
-              {
-                id: 3,
-                nome: "Respiração bilateral",
-                historicoAvaliacoes: [
-                  { data: "2024-01-15", avaliacao: "iniciante" },
-                  { data: "2024-04-15", avaliacao: "bom" },
-                  { data: "2024-07-15", avaliacao: "muito_bom" },
-                  { data: "2024-10-15", avaliacao: "muito_bom" },
-                ],
-              },
-            ],
-          },
-        ],
-      },
-      {
-        id: 2,
-        nome: "Hidroginástica",
-        objetivos: [
-          {
-            id: 3,
-            nome: "Coordenação Motora",
-            topicos: [
-              {
-                id: 4,
-                nome: "Movimentos sincronizados",
-                historicoAvaliacoes: [
-                  { data: "2024-02-01", avaliacao: "regular" },
-                  { data: "2024-05-01", avaliacao: "bom" },
-                  { data: "2024-08-01", avaliacao: "muito_bom" },
-                  { data: "2024-11-01", avaliacao: "muito_bom" },
-                ],
-              },
-            ],
-          },
-        ],
-      },
-    ],
-  }
+  const avaliacoesData = client?.meta?.avaliacoes || { atividades: [] }
+  const atividades = Array.isArray(avaliacoesData?.atividades) ? avaliacoesData.atividades : []
 
   const getAvaliacaoBadge = (avaliacao) => {
     const avaliacaoMeta = {
@@ -111,7 +38,7 @@ const AvaliacoesTab = ({ clienteId }) => {
   // Coletar todas as datas únicas de avaliação (ordenadas cronologicamente)
   const todasDatas = useMemo(() => {
     const datasSet = new Set()
-    mockAvaliacoes.atividades.forEach((atividade) => {
+    atividades.forEach((atividade) => {
       atividade.objetivos.forEach((objetivo) => {
         objetivo.topicos.forEach((topico) => {
           topico.historicoAvaliacoes.forEach((av) => datasSet.add(av.data))
@@ -119,7 +46,7 @@ const AvaliacoesTab = ({ clienteId }) => {
       })
     })
     return Array.from(datasSet).sort((a, b) => new Date(a) - new Date(b))
-  }, [mockAvaliacoes.atividades])
+  }, [atividades])
 
   // Começa mostrando as 3 mais recentes
   useEffect(() => {
@@ -208,7 +135,13 @@ const AvaliacoesTab = ({ clienteId }) => {
               </thead>
 
               <tbody>
-                {mockAvaliacoes.atividades.map((atividade) => (
+                {atividades.length === 0 ? (
+                  <tr>
+                    <td colSpan={visibleDates.length + 2} className="text-center text-muted py-4">
+                      Nenhuma avaliação disponível.
+                    </td>
+                  </tr>
+                ) : atividades.map((atividade) => (
                   <React.Fragment key={atividade.id}>
                     {/* Linha da Atividade */}
                     <tr className="table-primary">

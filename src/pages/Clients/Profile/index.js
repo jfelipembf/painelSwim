@@ -1,5 +1,5 @@
 // src/pages/Clients/Profile/index.js
-import React, { useState, useEffect, useRef } from "react"
+import React, { useMemo, useState, useEffect, useRef } from "react"
 import PropTypes from "prop-types"
 import { connect } from "react-redux"
 import { useParams } from "react-router-dom"
@@ -18,11 +18,14 @@ import {
   NavLink,
   TabContent,
   TabPane,
+  Spinner,
+  Alert,
 } from "reactstrap"
 import classnames from "classnames"
+import { toast } from "react-toastify"
 
 import { setBreadcrumbItems } from "../../../store/Breadcrumb/actions"
-import { mockClients } from "../../../data/clientesData"
+import { useClients } from "../../../contexts"
 
 import MatriculasTab from "./MatriculasTab"
 import AvaliacoesTab from "./AvaliacoesTab"
@@ -31,11 +34,15 @@ const Profile = ({ setBreadcrumbItems }) => {
   document.title = "Perfil | Painel Swim"
 
   const { id } = useParams()
+  const { clients, loading, error, removeEnrollment } = useClients()
   const [activeTab, setActiveTab] = useState("profile")
   const [isEditing, setIsEditing] = useState(false)
+  const [removingScheduleId, setRemovingScheduleId] = useState(null)
 
-  // Encontra o cliente específico baseado no ID da URL
-  const clienteAtual = mockClients.find(client => client.id === parseInt(id))
+  const clienteAtual = useMemo(
+    () => clients.find(client => String(client.id) === String(id)),
+    [clients, id]
+  )
 
   // fonte única do form
   const [formData, setFormData] = useState({
@@ -75,30 +82,44 @@ const Profile = ({ setBreadcrumbItems }) => {
     if (!clienteAtual || hydratedRef.current) return
     hydratedRef.current = true
 
+    const formatDate = (value) => {
+      if (!value) return ""
+      const date = value instanceof Date ? value : new Date(value)
+      if (Number.isNaN(date.getTime())) return ""
+      const year = date.getFullYear()
+      const month = String(date.getMonth() + 1).padStart(2, "0")
+      const day = String(date.getDate()).padStart(2, "0")
+      return `${year}-${month}-${day}`
+    }
+
+    const metaAddress = clienteAtual.meta?.endereco || clienteAtual.address || {}
+    const metaResponsavel = clienteAtual.meta?.responsavel || {}
+
     setFormData(prev => ({
       ...prev,
-      nome: clienteAtual.nome + " " + clienteAtual.sobrenome,
+      nome: clienteAtual.fullName || `${clienteAtual.firstName || ""} ${clienteAtual.lastName || ""}`.trim(),
       email: clienteAtual.email || "",
-      telefone: clienteAtual.telefone || "",
-      dataNascimento: clienteAtual.dataNascimento || "",
-      dataCadastro: clienteAtual.dataCadastro || "",
-      ultimoAcesso: clienteAtual.ultimoAcesso || "",
-      sexo: "masculino", // valor padrão, pode ser ajustado conforme necessidade
+      telefone: clienteAtual.phone || clienteAtual.meta?.telefone || "",
+      dataNascimento: formatDate(clienteAtual.birthDate || clienteAtual.meta?.dataNascimento),
+      dataCadastro: formatDate(clienteAtual.createdAt || clienteAtual.meta?.dataCadastro),
+      ultimoAcesso: formatDate(clienteAtual.meta?.ultimoAcesso),
+      sexo: clienteAtual.meta?.sexo || "",
       status: clienteAtual.status || "ativo",
-      cep: clienteAtual.endereco?.cep || "",
-      estado: clienteAtual.endereco?.estado || "",
-      cidade: clienteAtual.endereco?.cidade || "",
-      bairro: clienteAtual.endereco?.bairro || "",
-      endereco: clienteAtual.endereco?.rua || "",
-      numero: clienteAtual.endereco?.numero || "",
-      responsavel: clienteAtual.responsavel?.nome || "",
-      telefoneResponsavel: clienteAtual.responsavel?.telefone || "",
-      informacoesSaude: clienteAtual.informacoesSaude || "",
-      foto: clienteAtual.foto || prev.foto,
+      cep: metaAddress.cep || "",
+      estado: metaAddress.estado || "",
+      cidade: metaAddress.cidade || "",
+      bairro: metaAddress.bairro || "",
+      endereco: metaAddress.rua || "",
+      numero: metaAddress.numero || "",
+      responsavel: metaResponsavel.nome || "",
+      telefoneResponsavel: metaResponsavel.telefone || "",
+      informacoesSaude: clienteAtual.meta?.informacoesSaude || "",
+      foto: clienteAtual.photoUrl || prev.foto,
     }))
   }, [clienteAtual])
 
   const toggleEdit = () => setIsEditing(v => !v)
+
 
   const handleSave = () => {
     console.log("Salvando dados:", formData)
@@ -119,12 +140,44 @@ const Profile = ({ setBreadcrumbItems }) => {
     if (activeTab !== tab) setActiveTab(tab)
   }
 
+  const handleRemoveEnrollment = (matricula) => {
+    if (!clienteAtual) return
+    const scheduleId = matricula?.scheduleId || matricula?.id
+    if (!scheduleId) {
+      toast.error("Não foi possível identificar a turma para remover a matrícula.")
+      return
+    }
+
+    setRemovingScheduleId(scheduleId)
+    removeEnrollment({ clientId: clienteAtual.id, scheduleId })
+      .catch((err) => {
+        const message = err?.message || "Não foi possível remover a matrícula."
+        toast.error(message)
+      })
+      .finally(() => {
+        setRemovingScheduleId(null)
+      })
+  }
+
   return (
     <React.Fragment>
       <Row>
         <Col>
           <Card>
             <CardBody>
+              {loading ? (
+                <div className="text-center py-5">
+                  <Spinner size="sm" className="me-2" /> Carregando cliente...
+                </div>
+              ) : error ? (
+                <Alert color="danger" fade={false}>
+                  Não foi possível carregar os dados do cliente. {error.message || "Tente novamente."}
+                </Alert>
+              ) : !clienteAtual ? (
+                <Alert color="warning" fade={false}>
+                  Cliente não encontrado ou removido.
+                </Alert>
+              ) : (
               <div className="profile-tabs">
                 <Nav tabs className="nav-tabs-custom">
                   <NavItem>
@@ -162,14 +215,20 @@ const Profile = ({ setBreadcrumbItems }) => {
                           <Card style={{ height: "auto", minHeight: "200px" }}>
                             <CardBody className="text-center p-2">
                               <div className="mb-3" style={{ height: "180px", width: "100%" }}>
-                                <img
-                                  src={`${formData.foto}?random=${id}`}
-                                  alt="Cliente"
-                                  className="w-100 h-100"
-                                  style={{ objectFit: "cover", borderRadius: "8px" }}
-                                />
+                                {formData.foto ? (
+                                  <img
+                                    src={formData.foto}
+                                    alt="Cliente"
+                                    className="w-100 h-100"
+                                    style={{ objectFit: "cover", borderRadius: "8px" }}
+                                  />
+                                ) : (
+                                  <div className="w-100 h-100 d-flex align-items-center justify-content-center bg-light rounded text-muted">
+                                    Sem foto cadastrada
+                                  </div>
+                                )}
                               </div>
-                              <h5 className="mb-2">{formData.nome}</h5>
+                              <h5 className="mb-2">{formData.nome || "Cliente sem nome"}</h5>
                               <Button size="sm" color="primary" tag="label" className="mb-2" disabled={!isEditing} type="button">
                                 Escolher imagem
                                 <Input type="file" hidden accept="image/png,image/jpeg,image/webp" />
@@ -521,18 +580,25 @@ const Profile = ({ setBreadcrumbItems }) => {
                   </TabPane>
 
                   <TabPane tabId="matriculas">
-                    <MatriculasTab clienteId={id} />
+                    <MatriculasTab
+                      clienteId={id}
+                      client={clienteAtual}
+                      onRemoveEnrollment={handleRemoveEnrollment}
+                      removingScheduleId={removingScheduleId}
+                    />
                   </TabPane>
 
                   <TabPane tabId="avaliacoes">
-                    <AvaliacoesTab clienteId={id} />
+                    <AvaliacoesTab clienteId={id} client={clienteAtual} />
                   </TabPane>
                 </TabContent>
               </div>
+              )}
             </CardBody>
           </Card>
         </Col>
       </Row>
+
     </React.Fragment>
   )
 }

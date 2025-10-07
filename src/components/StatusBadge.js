@@ -16,6 +16,11 @@ const StatusBadge = ({ status, className = "" }) => {
           label: "Inativo",
           className: "badge bg-secondary"
         }
+      case "pendente":
+        return {
+          label: "Pendente",
+          className: "badge bg-warning text-dark"
+        }
       case "suspenso":
         return {
           label: "Suspenso",

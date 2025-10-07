@@ -6,7 +6,12 @@ import PropTypes from "prop-types"
 import { Spinner } from "reactstrap"
 
 
-export const GradeEvent = ({ event, onSelect, onRemove, isRemoving }) => {
+export const GradeEvent = ({
+  event,
+  onSelect,
+  onRemove,
+  isRemoving = false,
+}) => {
   const handleKeyDown = (e) => {
     if (!onSelect) return
     if (e.key === "Enter" || e.key === " ") {
@@ -122,13 +127,6 @@ GradeEvent.propTypes = {
   onSelect: PropTypes.func,
   onRemove: PropTypes.func,
   isRemoving: PropTypes.bool,
-}
-
-
-GradeEvent.defaultProps = {
-  onSelect: undefined,
-  onRemove: undefined,
-  isRemoving: false,
 }
 
 

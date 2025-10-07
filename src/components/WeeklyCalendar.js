@@ -1,73 +1,64 @@
-import React from "react"
-import PropTypes from "prop-types"
+import React, { useMemo } from "react"
 import { Row, Col, Card, CardBody, Button } from "reactstrap"
 
 // Importar componentes e constantes da pasta Grade
 import GradeEvent from "../pages/Grade/components/GradeEvent"
 import { filters, WEEK_DAYS, timeSlots } from "../constants/weekdays"
+import { useSchedule, useClients } from "../contexts"
 
 // Alias para manter consistência
 const TIME_SLOTS = timeSlots
 
-/**
- * Componente WeeklyCalendar - Calendário semanal reutilizável
- *
- * Este componente exibe uma grade semanal com horários e eventos.
- * Pode ser usado em qualquer página que precise de visualização de calendário semanal.
- *
- * Props obrigatórias:
- * - weekDates: Array de datas da semana (Date[])
- * - events: Array de eventos (não usado diretamente, os eventos são passados via getEventsForSlot)
- * - activeFilter: Filtro ativo atual (string)
- * - onFilterChange: Função para alterar filtro
- * - onPreviousWeek: Função para navegar para semana anterior
- * - onNextWeek: Função para navegar para próxima semana
- * - onEventSelect: Função chamada quando um evento é selecionado
- * - formatDate: Função para formatar datas
- * - isToday: Função para verificar se uma data é hoje
- * - getEventsForSlot: Função para obter eventos de um slot específico
- * - getWeekRangeText: Função para obter texto do range da semana
- *
- * Exemplo de uso:
- * ```jsx
- * <WeeklyCalendar
- *   weekDates={weekDates}
- *   events={[]}
- *   activeFilter={activeFilter}
- *   onFilterChange={setActiveFilter}
- *   onPreviousWeek={goToPreviousWeek}
- *   onNextWeek={goToNextWeek}
- *   onEventSelect={openEventModal}
- *   formatDate={formatDate}
- *   isToday={isToday}
- *   getEventsForSlot={getEventsForSlot}
- *   getWeekRangeText={getWeekRangeText}
- * />
- * ```
- */
+const WeeklyCalendar = ({ onEventSelect, showToolbar = true, selectedEventId = null, selectedEventIds = [] }) => {
+  const {
+    weekDates,
+    activeFilter,
+    setActiveFilter,
+    goToPreviousWeek,
+    goToNextWeek,
+    openEventModal,
+    formatDate,
+    isToday,
+    getEventsForSlot,
+    getWeekRangeText,
+    scheduleLoading,
+  } = useSchedule()
+  const { clients } = useClients()
+  const selectionSet = useMemo(() => {
+    const set = new Set()
+    if (selectedEventId) set.add(String(selectedEventId))
+    if (Array.isArray(selectedEventIds)) {
+      selectedEventIds.forEach((id) => {
+        if (id !== undefined && id !== null) {
+          set.add(String(id))
+        }
+      })
+    }
+    return set
+  }, [selectedEventId, selectedEventIds])
 
-const WeeklyCalendar = ({
-  weekDates,
-  events,
-  activeFilter,
-  onFilterChange,
-  onPreviousWeek,
-  onNextWeek,
-  onEventSelect,
-  formatDate,
-  isToday,
-  getEventsForSlot,
-  getWeekRangeText
-}) => {
-  // Renderizar evento
-  const renderEvent = (event) => {
-    return (
-      <GradeEvent
-        key={event.id}
-        event={event}
-        onSelect={() => onEventSelect(event)}
-      />
-    )
+  const enrollmentCounts = useMemo(() => {
+    if (!Array.isArray(clients)) return new Map()
+    const map = new Map()
+    clients.forEach((client) => {
+      const enrollments = client?.enrollments || client?.meta?.matriculas || []
+      if (!Array.isArray(enrollments)) return
+      enrollments.forEach((item) => {
+        const scheduleKey = item?.scheduleId || item?.id
+        if (!scheduleKey) return
+        const key = String(scheduleKey)
+        map.set(key, (map.get(key) || 0) + 1)
+      })
+    })
+    return map
+  }, [clients])
+
+  const handleSelect = (event) => {
+    if (typeof onEventSelect === "function") {
+      onEventSelect(event)
+    } else if (typeof openEventModal === "function") {
+      openEventModal(event)
+    }
   }
 
   return (
@@ -77,32 +68,34 @@ const WeeklyCalendar = ({
           <CardBody>
             <div className="grade-board">
               {/* Toolbar */}
-              <div className="grade-toolbar">
-                <div className="grade-filters">
-                  {filters.map(filter => (
-                    <button
-                      key={filter.id}
-                      className={`filter-chip ${activeFilter === filter.id ? 'is-active' : ''}`}
-                      onClick={() => onFilterChange(filter.id)}
-                    >
-                      {filter.label}
-                    </button>
-                  ))}
-                </div>
-                <div className="grade-calendar-range">
-                  <span className="range-display">
-                    {getWeekRangeText()}
-                  </span>
-                  <div className="range-actions">
-                    <Button size="sm" onClick={onPreviousWeek}>
-                      <i className="mdi mdi-chevron-left"></i>
-                    </Button>
-                    <Button size="sm" onClick={onNextWeek}>
-                      <i className="mdi mdi-chevron-right"></i>
-                    </Button>
+              {showToolbar ? (
+                <div className="grade-toolbar">
+                  <div className="grade-filters">
+                    {filters.map(filter => (
+                      <button
+                        key={filter.id}
+                        className={`filter-chip ${activeFilter === filter.id ? 'is-active' : ''}`}
+                        onClick={() => setActiveFilter(filter.id)}
+                      >
+                        {filter.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="grade-calendar-range">
+                    <span className="range-display">
+                      {getWeekRangeText()}
+                    </span>
+                    <div className="range-actions">
+                      <Button size="sm" onClick={goToPreviousWeek}>
+                        <i className="mdi mdi-chevron-left"></i>
+                      </Button>
+                      <Button size="sm" onClick={goToNextWeek}>
+                        <i className="mdi mdi-chevron-right"></i>
+                      </Button>
+                    </div>
                   </div>
                 </div>
-              </div>
+              ) : null}
 
               {/* Grade */}
               <div className="grade-grid">
@@ -120,7 +113,7 @@ const WeeklyCalendar = ({
                 </div>
 
                 {/* Corpo da grade */}
-                <div className="grade-grid-body">
+                <div className={`grade-grid-body ${scheduleLoading ? "is-loading" : ""}`}>
                   {TIME_SLOTS.map(timeSlot => (
                     <React.Fragment key={timeSlot}>
                       {/* Célula de horário */}
@@ -137,7 +130,29 @@ const WeeklyCalendar = ({
                             {dayEvents.length === 0 ? (
                               <div className="empty-placeholder"></div>
                             ) : (
-                              dayEvents.map(event => renderEvent(event))
+                              dayEvents.map(event => {
+                                const identifiers = [event.scheduleId, event.id]
+                                  .filter(Boolean)
+                                  .map((value) => String(value))
+                                const isSelected = identifiers.some((value) => selectionSet.has(value))
+                                  || Boolean(event.isSelected)
+                                const filledFromEnrollments = identifiers.reduce((acc, value) => (
+                                  acc ?? enrollmentCounts.get(value)
+                                ), null)
+
+                                const capacity = {
+                                  ...(event.capacity || {}),
+                                  filled: filledFromEnrollments ?? (event.capacity?.filled ?? 0),
+                                }
+
+                                return (
+                                  <GradeEvent
+                                    key={event.id}
+                                    event={{ ...event, isSelected, capacity }}
+                                    onSelect={() => handleSelect(event)}
+                                  />
+                                )
+                              })
                             )}
                           </div>
                         )
@@ -166,26 +181,18 @@ const WeeklyCalendar = ({
                   <span>Cheio</span>
                 </div>
               </div>
+              {scheduleLoading ? (
+                <div className="grade-loading" aria-live="polite">
+                  <span className="spinner-border spinner-border-sm me-2" role="status" />
+                  Carregando agenda...
+                </div>
+              ) : null}
             </div>
           </CardBody>
         </Card>
       </Col>
     </Row>
   )
-}
-
-WeeklyCalendar.propTypes = {
-  weekDates: PropTypes.arrayOf(PropTypes.instanceOf(Date)).isRequired,
-  events: PropTypes.array.isRequired,
-  activeFilter: PropTypes.string.isRequired,
-  onFilterChange: PropTypes.func.isRequired,
-  onPreviousWeek: PropTypes.func.isRequired,
-  onNextWeek: PropTypes.func.isRequired,
-  onEventSelect: PropTypes.func.isRequired,
-  formatDate: PropTypes.func.isRequired,
-  isToday: PropTypes.func.isRequired,
-  getEventsForSlot: PropTypes.func.isRequired,
-  getWeekRangeText: PropTypes.func.isRequired
 }
 
 export default WeeklyCalendar

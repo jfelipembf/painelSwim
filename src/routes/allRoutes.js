@@ -24,6 +24,7 @@ import Dashboard from "../pages/Dashboard/index"
 import ClientsList from "../pages/Clients/list"
 import NewClient from "../pages/Clients/newClient"
 import Profile from "../pages/Clients/Profile"
+import EnrollmentCalendar from "../pages/Clients/Profile/EnrollmentCalendar"
 
 // Grade
 import Grade from "../pages/Grade/Grade"
@@ -63,6 +64,7 @@ const userRoutes = [
   { path: "/clients", component: <ClientsList /> },
   { path: "/clients/novo", component: <NewClient /> },
   { path: "/clients/profile/:id", component: <Profile /> },
+  { path: "/clients/profile/:id/matricular", component: <EnrollmentCalendar /> },
 
   // Grade
   { path: "/grade", component: <Grade /> },
@@ -70,6 +72,7 @@ const userRoutes = [
   // Staff
   { path: "/staff", component: <StaffList /> },
   { path: "/staff/novo", component: <NewStaff /> },
+  { path: "/staff/novo/:id", component: <NewStaff /> },
   { path: "/staff/profile/:id", component: <StaffProfile /> },
 
   // Activities

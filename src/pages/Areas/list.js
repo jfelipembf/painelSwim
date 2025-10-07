@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react"
+import React, { useState, useEffect, useMemo } from "react"
 import PropTypes from "prop-types"
 import { connect } from "react-redux"
 import { Link } from "react-router-dom"
@@ -9,7 +9,6 @@ import {
   CardBody,
   CardTitle,
   Table,
-  Badge,
   Button,
   Spinner,
   Alert,
@@ -21,25 +20,31 @@ import {
 import { setBreadcrumbItems } from "../../store/actions"
 import { useBreadcrumbs } from "../../hooks"
 import StatusBadge from "../../components/StatusBadge"
-
-// Dados mockados de áreas
-import mockAreas from "../../data/areasData"
+import { useAreas } from "../../contexts"
 
 const AreasList = ({ setBreadcrumbItems }) => {
   document.title = "Áreas | Painel Swim"
 
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState(null)
   const [activeStatus, setActiveStatus] = useState("todos")
   const [dropdownOpen, setDropdownOpen] = useState(false)
+
+  const { areas, loading, error } = useAreas()
 
   // Configurar breadcrumbs usando hook customizado
   useBreadcrumbs(setBreadcrumbItems, "Áreas")
 
-  // Filtrar áreas baseado no status ativo
-  const filteredAreas = activeStatus === "todos"
-    ? mockAreas
-    : mockAreas.filter(area => area.status === activeStatus)
+  const statusCounts = useMemo(() => (
+    areas.reduce((acc, area) => {
+      const key = area.status || "indefinido"
+      acc[key] = (acc[key] || 0) + 1
+      return acc
+    }, {})
+  ), [areas])
+
+  const filteredAreas = useMemo(() => {
+    if (activeStatus === "todos") return areas
+    return areas.filter(area => area.status === activeStatus)
+  }, [areas, activeStatus])
 
   const toggleDropdown = () => setDropdownOpen(!dropdownOpen)
 
@@ -64,13 +69,13 @@ const AreasList = ({ setBreadcrumbItems }) => {
                         Todos os Status
                       </DropdownItem>
                       <DropdownItem onClick={() => setActiveStatus("ativo")}>
-                        Ativos ({mockAreas.filter(a => a.status === "ativo").length})
+                        Ativos ({statusCounts["ativo"] || 0})
                       </DropdownItem>
                       <DropdownItem onClick={() => setActiveStatus("suspenso")}>
-                        Suspensos ({mockAreas.filter(a => a.status === "suspenso").length})
+                        Suspensos ({statusCounts["suspenso"] || 0})
                       </DropdownItem>
                       <DropdownItem onClick={() => setActiveStatus("inativo")}>
-                        Inativos ({mockAreas.filter(a => a.status === "inativo").length})
+                        Inativos ({statusCounts["inativo"] || 0})
                       </DropdownItem>
                     </DropdownMenu>
                   </Dropdown>
@@ -97,7 +102,7 @@ const AreasList = ({ setBreadcrumbItems }) => {
 
               {error ? (
                 <Alert color="danger" className="mb-0">
-                  Não foi possível carregar as áreas. {error}
+                  Não foi possível carregar as áreas. {error.message || "Tente novamente."}
                 </Alert>
               ) : (
                 <div className="table-responsive">
@@ -126,22 +131,25 @@ const AreasList = ({ setBreadcrumbItems }) => {
                         </tr>
                       ) : (
                         filteredAreas.map(area => {
-                          const dimensoes = `${area.comprimento}m x ${area.largura}m`
+                          const length = Number.isFinite(area.length) ? area.length : Number(area.meta?.length || area.meta?.comprimento || 0)
+                          const width = Number.isFinite(area.width) ? area.width : Number(area.meta?.width || area.meta?.largura || 0)
+                          const dimensoes = length && width ? `${length}m x ${width}m` : "—"
+                          const photoUrl = area.photoUrl || area.meta?.foto || area.meta?.photoUrl || ""
                           return (
                             <tr key={area.id}>
                               <td>
                                 <div className="d-flex align-items-center gap-3">
                                   <div className="avatar-sm flex-shrink-0">
                                     <img
-                                      src={`${area.foto}&random=${area.id}`}
-                                      alt={area.nome}
+                                      src={photoUrl || "https://via.placeholder.com/60x60?text=Área"}
+                                      alt={area.name || area.meta?.nome || "Área"}
                                       className="rounded-circle"
                                       style={{ width: "100%", height: "100%", objectFit: "cover" }}
                                     />
                                   </div>
                                   <div className="d-flex flex-column">
-                                    <span className="fw-semibold">{area.nome}</span>
-                                    <small className="text-muted">{area.descricao}</small>
+                                    <span className="fw-semibold">{area.name || area.meta?.nome || "Área sem nome"}</span>
+                                    <small className="text-muted">{area.description || area.meta?.descricao || ""}</small>
                                   </div>
                                 </div>
                               </td>

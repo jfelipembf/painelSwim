@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react"
+import React, { useEffect, useMemo, useState } from "react"
 import PropTypes from "prop-types"
 import { connect } from "react-redux"
 import { Link } from "react-router-dom"
@@ -10,7 +10,6 @@ import {
   CardTitle,
   Button,
   Table,
-  Badge,
   Spinner,
   Alert,
   Dropdown,
@@ -21,41 +20,49 @@ import {
 
 import { setBreadcrumbItems } from "../../store/actions"
 import StatusBadge from "../../components/StatusBadge"
-// Dados mock para atividades
-import { mockActivities, getStatusLabel, getStatusClass } from "../../data/activitiesData"
+import ConfirmDeleteModal from "../../components/Common/ConfirmDeleteModal"
+import { useActivities } from "../../contexts"
 
 const ActivitiesList = ({ setBreadcrumbItems }) => {
   document.title = "Atividades | Painel Swim"
 
-  const [activities, setActivities] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
+  const { activities, loading, error, deleteActivity } = useActivities()
   const [activeStatus, setActiveStatus] = useState("todos")
   const [statusDropdownOpen, setStatusDropdownOpen] = useState(false)
-
-  // Simular loading inicial
-  useEffect(() => {
-    const loadActivities = async () => {
-      setLoading(true)
-      try {
-        // Simular delay de API
-        await new Promise(resolve => setTimeout(resolve, 1000))
-        setActivities(mockActivities)
-      } catch (err) {
-        setError("Erro ao carregar atividades")
-      } finally {
-        setLoading(false)
-      }
-    }
-
-    loadActivities()
-  }, [])
+  const [selectedActivity, setSelectedActivity] = useState(null)
+  const [showDeleteModal, setShowDeleteModal] = useState(false)
+  const [deleting, setDeleting] = useState(false)
 
   // Filtrar atividades por status
-  const filteredActivities = activities.filter(activity => {
-    const statusMatch = activeStatus === "todos" || activity.status === activeStatus
-    return statusMatch
-  })
+  const filteredActivities = useMemo(() =>
+    activities.filter(activity => {
+      const statusMatch = activeStatus === "todos" || activity.status === activeStatus
+      return statusMatch
+    })
+  , [activities, activeStatus])
+
+  const handleAskDelete = (activity) => {
+    setSelectedActivity(activity)
+    setShowDeleteModal(true)
+  }
+
+  const handleConfirmDelete = async () => {
+    if (!selectedActivity?.id) return
+    try {
+      setDeleting(true)
+      await deleteActivity(selectedActivity.id)
+      handleCloseModal()
+    } catch (err) {
+      console.error(err)
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  const handleCloseModal = () => {
+    setShowDeleteModal(false)
+    setSelectedActivity(null)
+  }
 
 
   useEffect(() => {
@@ -118,8 +125,8 @@ const ActivitiesList = ({ setBreadcrumbItems }) => {
               </div>
 
               {error ? (
-                <Alert color="danger" className="mb-0">
-                  Não foi possível carregar as atividades. {error}
+                <Alert color="danger" className="mb-0" fade={false}>
+                  Não foi possível carregar as atividades. {error?.message || String(error)}
                 </Alert>
               ) : (
                 <div className="table-responsive">
@@ -149,7 +156,7 @@ const ActivitiesList = ({ setBreadcrumbItems }) => {
                         </tr>
                       ) : (
                         filteredActivities.map(activity => {
-                          const avatarUrl = activity.imagem || `https://images.unsplash.com/photo-1530549387789-4c1017266635?w=60&h=60&fit=crop&auto=format&q=80&random=${activity.id}`
+                          const avatarUrl = activity.imageUrl || `https://images.unsplash.com/photo-1530549387789-4c1017266635?w=60&h=60&fit=crop&auto=format&q=80&random=${activity.id}`
 
                           return (
                             <tr key={activity.id}>
@@ -158,14 +165,14 @@ const ActivitiesList = ({ setBreadcrumbItems }) => {
                                   <div className="avatar-sm flex-shrink-0">
                                     <img
                                       src={avatarUrl}
-                                      alt={activity.nome}
+                                      alt={activity.name}
                                       className="rounded-circle"
                                       style={{ width: "100%", height: "100%", objectFit: "cover" }}
                                     />
                                   </div>
                                   <div className="d-flex flex-column">
-                                    <span className="fw-semibold">{activity.nome}</span>
-                                    <small className="text-muted">{activity.descricao}</small>
+                                    <span className="fw-semibold">{activity.name}</span>
+                                    <small className="text-muted">{activity.description}</small>
                                   </div>
                                 </div>
                               </td>
@@ -175,19 +182,21 @@ const ActivitiesList = ({ setBreadcrumbItems }) => {
                                     style={{
                                       width: "20px",
                                       height: "20px",
-                                      backgroundColor: activity.cor,
+                                      backgroundColor: activity.color,
                                       borderRadius: "50%",
                                       border: "2px solid #fff",
                                       boxShadow: "0 0 0 1px rgba(0,0,0,0.1)"
                                     }}
                                   />
-                                  <span className="text-muted small">{activity.cor}</span>
+                                  <span className="text-muted small">{activity.color}</span>
                                 </div>
                               </td>
                               <td>
                                 <div className="d-flex flex-column">
                                   <small className="text-muted">
-                                    {activity.objetivos || "Melhorar técnica e resistência"}
+                                    {Array.isArray(activity.objectives) && activity.objectives.length
+                                      ? activity.objectives.map(obj => obj.name).join(", ")
+                                      : "Sem objetivos cadastrados"}
                                   </small>
                                 </div>
                               </td>
@@ -195,18 +204,30 @@ const ActivitiesList = ({ setBreadcrumbItems }) => {
                                 <StatusBadge status={activity.status} />
                               </td>
                               <td className="text-center">
-                                <Button
-                                  size="sm"
-                                  color="link"
-                                  className="text-decoration-none p-1"
-                                  tag={Link}
-                                  to={`/activities/novo/${activity.id}`}
-                                  aria-label="Ver atividade"
-                                  title="Ver atividade"
-                                  style={{ color: "#007bff" }}
-                                >
-                                  <i className="mdi mdi-eye-outline" style={{ fontSize: "16px" }} />
-                                </Button>
+                                <div className="d-inline-flex gap-2">
+                                  <Button
+                                    size="sm"
+                                    color="link"
+                                    className="text-decoration-none p-1"
+                                    tag={Link}
+                                    to={`/activities/novo/${activity.id}`}
+                                    aria-label="Ver atividade"
+                                    title="Ver atividade"
+                                    style={{ color: "#007bff" }}
+                                  >
+                                    <i className="mdi mdi-eye-outline" style={{ fontSize: "16px" }} />
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    color="link"
+                                    className="text-decoration-none p-1 text-danger"
+                                    onClick={() => handleAskDelete(activity)}
+                                    aria-label="Excluir atividade"
+                                    title="Excluir atividade"
+                                  >
+                                    <i className="mdi mdi-delete-outline" style={{ fontSize: "16px" }} />
+                                  </Button>
+                                </div>
                               </td>
                             </tr>
                           )
@@ -220,6 +241,19 @@ const ActivitiesList = ({ setBreadcrumbItems }) => {
           </Card>
         </Col>
       </Row>
+
+      <ConfirmDeleteModal
+        isOpen={showDeleteModal}
+        title="Remover atividade"
+        description={selectedActivity ? (
+          <span>
+            Tem certeza que deseja excluir <strong>{selectedActivity.name}</strong>? Esta ação não pode ser desfeita.
+          </span>
+        ) : null}
+        onConfirm={handleConfirmDelete}
+        onCancel={handleCloseModal}
+        isLoading={deleting}
+      />
     </React.Fragment>
   )
 }

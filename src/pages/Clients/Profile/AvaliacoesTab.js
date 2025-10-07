@@ -1,11 +1,9 @@
 // src/pages/Clients/Profile/AvaliacoesTab.js
-import React, { Fragment, useMemo, useState, useEffect } from "react"
+import React, { Fragment, useEffect, useMemo, useState } from "react"
 import {
   CardTitle,
   Button,
   Badge,
-  Row,
-  Col,
   Table,
   Modal,
   ModalHeader,
@@ -19,74 +17,84 @@ import {
 } from "../../../constants/evaluationLevels"
 import EvaluationChart from "./chart/EvaluationChart"
 
-const WINDOW_SIZE = 3
+const colorByScore = {
+  0: "secondary",
+  1: "warning",
+  2: "info",
+  3: "primary",
+  4: "success",
+}
 
 const AvaliacoesTab = ({ clienteId }) => {
   const [expandedActivities, setExpandedActivities] = useState({})
-  const [startIndex, setStartIndex] = useState(0)
   const [chartOpen, setChartOpen] = useState(false)
   const [chartTopic, setChartTopic] = useState(null)
 
-  const { evaluations, summary: activitiesSummary, loading } = useEvaluationsSummary({ clientId: clienteId })
+  const { summary: activitiesSummary, loading } = useEvaluationsSummary({ clientId: clienteId })
 
   const levelsMap = useMemo(() => buildEvaluationLevelsMap(DEFAULT_EVALUATION_LEVELS), [])
 
-  const getLevelBadge = (levelId) => {
-    const level = levelsMap[levelId]
-    const score = level?.score ?? 0
-    const colorByScore = {
-      0: "secondary",
-      1: "warning",
-      2: "info",
-      3: "primary",
-      4: "success",
-    }
+  useEffect(() => {
+    setExpandedActivities((prev) => {
+      const next = { ...prev }
+      activitiesSummary.forEach((activity) => {
+        const key = activity.activityId || "sem-atividade"
+        if (next[key] === undefined) next[key] = true
+      })
+      return next
+    })
+  }, [activitiesSummary])
+
+  const resolveLevelMeta = (entry) => {
+    if (!entry) return { label: "Não avaliado", color: colorByScore[0], score: 0 }
+    const level = levelsMap[String(entry.levelId)]
+    const score = typeof entry.levelScore === "number"
+      ? entry.levelScore
+      : (level?.score ?? 0)
     return {
-      label: level?.label || "Não avaliado",
+      label: entry.levelLabel || level?.label || "Não avaliado",
       color: colorByScore[score] || "secondary",
       score,
     }
   }
 
-  const allDates = useMemo(() => {
-    const dates = new Set()
-    evaluations.forEach((evaluation) => {
-      const date = evaluation?.evaluatedAt instanceof Date
-        ? evaluation.evaluatedAt.toISOString()
-        : (evaluation?.evaluatedAt || null)
-      if (date) dates.add(date)
-    })
-    return Array.from(dates).sort((a, b) => new Date(a) - new Date(b))
-  }, [evaluations])
-
-  useEffect(() => {
-    const initialIndex = Math.max(0, allDates.length - WINDOW_SIZE)
-    setStartIndex(initialIndex)
-  }, [allDates.length])
-
-  const endIndex = Math.min(startIndex + WINDOW_SIZE, allDates.length)
-  const visibleDates = allDates.slice(startIndex, endIndex)
-
-  const canPrev = startIndex > 0
-  const canNext = endIndex < allDates.length
-
-  const handlePrevDates = () => setStartIndex((prev) => Math.max(0, prev - 1))
-  const handleNextDates = () => setStartIndex((prev) => Math.min(allDates.length - WINDOW_SIZE, prev + 1))
-
-  const formatDateMeta = (iso) => {
-    const date = new Date(iso)
-    return {
-      day: date.getDate().toString().padStart(2, "0"),
-      month: date.toLocaleDateString("pt-BR", { month: "short" }),
-      year: date.getFullYear(),
-      display: date.toLocaleDateString("pt-BR"),
-    }
+  const renderEvaluationCell = (entry) => {
+    if (!entry) return <span className="text-muted">—</span>
+    const meta = resolveLevelMeta(entry)
+    return (
+      <div className="d-flex flex-column align-items-start">
+        <Badge color={meta.color} className="px-2 py-1 mb-1">{meta.label}</Badge>
+        <small className="text-muted">
+          {entry.evaluatedAt ? new Date(entry.evaluatedAt).toLocaleString("pt-BR") : "Sem data"}
+        </small>
+        {entry.evaluatorName ? (
+          <small className="text-muted">{entry.evaluatorName}</small>
+        ) : null}
+      </div>
+    )
   }
 
-  const toggleActivity = (activityId) => {
+  const renderDelta = (latest, previous) => {
+    if (!latest || !previous) return <span className="text-muted">—</span>
+    const current = resolveLevelMeta(latest)
+    const before = resolveLevelMeta(previous)
+    const diff = (current.score ?? 0) - (before.score ?? 0)
+    if (diff === 0) {
+      return <span className="text-muted">0</span>
+    }
+    return (
+      <span className={`fw-semibold ${diff > 0 ? "text-success" : "text-danger"}`}>
+        <i className={`mdi ${diff > 0 ? "mdi-arrow-up-bold" : "mdi-arrow-down-bold"} me-1`} />
+        {diff > 0 ? `+${diff}` : diff}
+      </span>
+    )
+  }
+
+  const handleToggleActivity = (activityId) => {
+    const key = activityId || "sem-atividade"
     setExpandedActivities((prev) => ({
       ...prev,
-      [activityId]: !prev[activityId],
+      [key]: !prev[key],
     }))
   }
 
@@ -95,18 +103,9 @@ const AvaliacoesTab = ({ clienteId }) => {
     setChartOpen(true)
   }
 
-  const handleCloseChart = () => setChartOpen(false)
-
-  const resolveHistoryMap = (topic) => {
-    if (!topic || !Array.isArray(topic.history)) return {}
-    return topic.history.reduce((acc, entry) => {
-      if (!entry?.evaluatedAt) return acc
-      const key = entry.evaluatedAt instanceof Date
-        ? entry.evaluatedAt.toISOString()
-        : new Date(entry.evaluatedAt).toISOString()
-      acc[key] = entry
-      return acc
-    }, {})
+  const handleCloseChart = () => {
+    setChartOpen(false)
+    setChartTopic(null)
   }
 
   return (
@@ -115,131 +114,90 @@ const AvaliacoesTab = ({ clienteId }) => {
         <div className="p-0">
           <div className="d-flex justify-content-between align-items-center mb-3">
             <CardTitle tag="h5" className="mb-0">
-              Avaliações do Cliente #{clienteId}
+              Acompanhamento de Avaliações do Cliente #{clienteId}
             </CardTitle>
-            <div className="d-flex align-items-center gap-2">
-              <Button color="light" size="sm" onClick={handlePrevDates} disabled={!canPrev} title="Datas anteriores">
-                <i className="mdi mdi-chevron-left" />
-              </Button>
-              <span className="text-muted small">
-                {visibleDates.length} / {allDates.length} datas
-              </span>
-              <Button color="light" size="sm" onClick={handleNextDates} disabled={!canNext} title="Datas seguintes">
-                <i className="mdi mdi-chevron-right" />
-              </Button>
-            </div>
           </div>
 
-          <div className="table-responsive">
-            <Table bordered hover responsive className="mb-0">
-              <thead className="table-light">
-                <tr>
-                  <th style={{ width: "280px" }}>Atividade / Objetivo / Tópico</th>
-                  {visibleDates.map((isoDate) => {
-                    const meta = formatDateMeta(isoDate)
-                    return (
-                      <th key={isoDate} className="text-center" style={{ width: "120px", minWidth: "110px" }}>
-                        <div className="d-flex flex-column align-items-center">
-                          <div className="fw-semibold">{meta.day}/{meta.month}</div>
-                          <small className="text-muted">{meta.year}</small>
-                        </div>
-                      </th>
-                    )
-                  })}
-                  <th style={{ width: "80px" }} className="text-center">Ações</th>
-                </tr>
-              </thead>
-              <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan={visibleDates.length + 2} className="text-center text-muted py-4">
-                      Carregando avaliações...
-                    </td>
-                  </tr>
-                ) : activitiesSummary.length === 0 ? (
-                  <tr>
-                    <td colSpan={visibleDates.length + 2} className="text-center text-muted py-4">
-                      Nenhuma avaliação encontrada.
-                    </td>
-                  </tr>
-                ) : (
-                  activitiesSummary.map((activity) => (
-                    <Fragment key={activity.activityId}>
-                      <tr className="table-primary">
-                        <td colSpan={visibleDates.length + 2} className="p-3">
-                          <div className="d-flex align-items-center">
-                            <Button
-                              color="link"
-                              size="sm"
-                              className="p-0 me-2"
-                              onClick={() => toggleActivity(activity.activityId)}
-                              title={expandedActivities[activity.activityId] ? "Recolher" : "Expandir"}
-                            >
-                              <i className={`mdi ${expandedActivities[activity.activityId] ? "mdi-chevron-down" : "mdi-chevron-right"}`} />
-                            </Button>
-                            <strong>{activity.activityName || "Atividade"}</strong>
-                          </div>
-                        </td>
-                      </tr>
+          {loading ? (
+            <div className="text-center text-muted py-4">Carregando avaliações...</div>
+          ) : activitiesSummary.length === 0 ? (
+            <div className="text-center text-muted py-4">Nenhuma avaliação registrada até o momento.</div>
+          ) : (
+            activitiesSummary.map((activity) => {
+              const activityKey = activity.activityId || "sem-atividade"
+              const isExpanded = expandedActivities[activityKey]
 
-                      {expandedActivities[activity.activityId] && activity.objectives.map((objective) => (
-                        <Fragment key={objective.objectiveId}>
-                          <tr className="table-light">
-                            <td colSpan={visibleDates.length + 2} className="p-3">
-                              <em className="ps-4">{objective.objectiveName || "Objetivo"}</em>
-                            </td>
+              return (
+                <div key={activityKey} className="mb-4">
+                  <div className="d-flex align-items-center justify-content-between mb-2">
+                    <div className="d-flex align-items-center gap-2">
+                      <Button
+                        color="link"
+                        size="sm"
+                        className="p-0"
+                        onClick={() => handleToggleActivity(activityKey)}
+                      >
+                        <i className={`mdi ${isExpanded ? "mdi-chevron-down" : "mdi-chevron-right"}`} />
+                      </Button>
+                      <h5 className="mb-0">{activity.activityName || "Atividade"}</h5>
+                    </div>
+                  </div>
+
+                  {isExpanded && activity.objectives.map((objective) => (
+                    <div key={objective.objectiveId} className="mb-3">
+                      <h6 className="ps-4 mb-2 text-primary">{objective.objectiveName || "Objetivo"}</h6>
+                      <Table responsive bordered hover size="sm" className="mb-3">
+                        <thead className="table-light">
+                          <tr>
+                            <th style={{ width: "30%" }}>Tópico</th>
+                            <th style={{ width: "25%" }}>Última avaliação</th>
+                            <th style={{ width: "25%" }}>Anterior</th>
+                            <th style={{ width: "10%" }} className="text-center">Variação</th>
+                            <th style={{ width: "10%" }} className="text-center">Histórico</th>
                           </tr>
-
-                          {objective.topics.map((topic) => {
-                            const historyMap = resolveHistoryMap(topic)
-                            return (
-                              <tr key={topic.topicKey}>
-                                <td className="p-3 text-muted">
-                                  <span className="ps-5">• {topic.topicName || "Tópico"}</span>
-                                </td>
-                                {visibleDates.map((isoDate) => {
-                                  const history = historyMap[isoDate]
-                                  const badge = history ? getLevelBadge(history.levelId) : getLevelBadge("level-na")
-                                  return (
-                                    <td key={isoDate} className="p-2 text-center align-middle">
-                                      <Badge
-                                        color={badge.color}
-                                        className="px-2 py-1"
-                                        style={{ fontSize: "0.75rem", minWidth: "80px" }}
-                                      >
-                                        {badge.label}
-                                      </Badge>
-                                      <small className="d-block text-muted">
-                                        {history?.evaluatedAt
-                                          ? new Date(history.evaluatedAt).toLocaleDateString("pt-BR")
-                                          : "—"}
-                                      </small>
-                                    </td>
-                                  )
-                                })}
-                                <td className="text-center align-middle">
-                                  <Button
-                                    color="link"
-                                    size="sm"
-                                    onClick={() => handleOpenChart({
-                                      topicName: topic.topicName,
-                                      history: topic.history,
-                                    })}
-                                  >
-                                    <i className="mdi mdi-chart-line" />
-                                  </Button>
-                                </td>
-                              </tr>
-                            )
-                          })}
-                        </Fragment>
-                      ))}
-                    </Fragment>
-                  ))
-                )}
-              </tbody>
-            </Table>
-          </div>
+                        </thead>
+                        <tbody>
+                          {objective.topics.length === 0 ? (
+                            <tr>
+                              <td colSpan={5} className="text-center text-muted py-3">
+                                Nenhuma avaliação para este objetivo.
+                              </td>
+                            </tr>
+                          ) : (
+                            objective.topics.map((topic) => {
+                              const history = Array.isArray(topic.history) ? topic.history : []
+                              const [latest, previous] = history
+                              return (
+                                <tr key={topic.topicKey}>
+                                  <td className="ps-5 align-middle text-muted">• {topic.topicName || "Tópico"}</td>
+                                  <td className="align-middle">{renderEvaluationCell(latest)}</td>
+                                  <td className="align-middle">{renderEvaluationCell(previous)}</td>
+                                  <td className="align-middle text-center">{renderDelta(latest, previous)}</td>
+                                  <td className="align-middle text-center">
+                                    <Button
+                                      color="link"
+                                      size="sm"
+                                      onClick={() => handleOpenChart({
+                                        topicName: topic.topicName,
+                                        history,
+                                      })}
+                                      title="Ver histórico"
+                                    >
+                                      <i className="mdi mdi-chart-line" />
+                                    </Button>
+                                  </td>
+                                </tr>
+                              )
+                            })
+                          )}
+                        </tbody>
+                      </Table>
+                    </div>
+                  ))}
+                </div>
+              )
+            })
+          )}
         </div>
       </div>
 

@@ -65,69 +65,14 @@ const EvaluationChart = ({ chartTopico, levels }) => {
     return <div className="text-muted">Selecione um tópico para visualizar o gráfico.</div>
   }
 
+  const data = buildChartData(chartTopico)
+
   return (
     <div>
       <h6 className="mb-3">{chartTopico.topicName || "Histórico"}</h6>
-      {/* Mostrar detalhes da avaliação se existir */}
-      {chartTopico.avaliacaoCompleta && (
-        <div className="mb-4">
-          <h6>Detalhes da Avaliação</h6>
-          <div className="row mb-2">
-            <div className="col-md-4">
-              <strong>Data:</strong> {new Date(chartTopico.avaliacaoCompleta.data).toLocaleDateString('pt-BR')}
-            </div>
-            <div className="col-md-4">
-              <strong>Instrutor:</strong> {chartTopico.avaliacaoCompleta.instrutor}
-            </div>
-            <div className="col-md-4">
-              <strong>Status:</strong>{" "}
-              <span className={`badge ${chartTopico.avaliacaoCompleta.status === 'aprovado' ? 'bg-success' : 'bg-warning'}`}>
-                {chartTopico.avaliacaoCompleta.status === 'aprovado' ? 'Aprovado' : 'Reprovado'}
-              </span>
-            </div>
-          </div>
-          <div className="row mb-2">
-            <div className="col-md-6">
-              <strong>Nota:</strong> {chartTopico.avaliacaoCompleta.notaTotal}/{chartTopico.avaliacaoCompleta.notaMaxima}
-            </div>
-            <div className="col-md-6">
-              <strong>Percentual:</strong> {Math.round((chartTopico.avaliacaoCompleta.notaTotal / chartTopico.avaliacaoCompleta.notaMaxima) * 100)}%
-            </div>
-          </div>
-          {chartTopico.avaliacaoCompleta.observacoes && (
-            <div className="row mb-2">
-              <div className="col">
-                <strong>Observações:</strong> {chartTopico.avaliacaoCompleta.observacoes}
-              </div>
-            </div>
-          )}
-          {chartTopico.avaliacaoCompleta.pontosFortes && chartTopico.avaliacaoCompleta.pontosFortes.length > 0 && (
-            <div className="row mb-2">
-              <div className="col">
-                <strong>Pontos Fortes:</strong> {chartTopico.avaliacaoCompleta.pontosFortes.join(', ')}
-              </div>
-            </div>
-          )}
-          {chartTopico.avaliacaoCompleta.pontosMelhoria && chartTopico.avaliacaoCompleta.pontosMelhoria.length > 0 && (
-            <div className="row mb-2">
-              <div className="col">
-                <strong>Pontos de Melhoria:</strong> {chartTopico.avaliacaoCompleta.pontosMelhoria.join(', ')}
-              </div>
-            </div>
-          )}
-          {chartTopico.avaliacaoCompleta.recomendacoes && (
-            <div className="row mb-3">
-              <div className="col">
-                <strong>Recomendações:</strong> {chartTopico.avaliacaoCompleta.recomendacoes}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
       <div style={{ width: "100%", height: 360 }}>
         <ResponsiveContainer>
-          <LineChart data={buildChartData(chartTopico)} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
+          <LineChart data={data} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" />
             <XAxis dataKey="date" />
             <YAxis
@@ -143,10 +88,14 @@ const EvaluationChart = ({ chartTopico, levels }) => {
             <Line type="monotone" dataKey="score" name="Nível" dot />
           </LineChart>
         </ResponsiveContainer>
+      </div>
+      {data.length === 0 ? (
+        <div className="mt-3 text-muted">Nenhuma avaliação registrada para este tópico.</div>
+      ) : (
         <div className="mt-2 text-muted small">
           Escala: 0 (Não Avaliado) · 1 (Iniciante) · 2 (Regular) · 3 (Bom) · 4 (Muito Bom)
         </div>
-      </div>
+      )}
     </div>
   )
 }

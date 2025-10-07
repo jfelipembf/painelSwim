@@ -145,9 +145,11 @@ export const buildEvaluationsSummary = ({ evaluations, levels = DEFAULT_EVALUATI
         count: topic.count,
         averageScore: topic.count > 0 ? topic.scoreSum / topic.count : null,
         latestEvaluation: topic.latestEvaluation,
-        history: topic.history.sort((a, b) => (
-          (!a.evaluatedAt ? -1 : (!b.evaluatedAt ? 1 : a.evaluatedAt - b.evaluatedAt))
-        )),
+        history: [...topic.history].sort((a, b) => {
+          const timeA = a?.evaluatedAt ? new Date(a.evaluatedAt).getTime() : -Infinity
+          const timeB = b?.evaluatedAt ? new Date(b.evaluatedAt).getTime() : -Infinity
+          return timeB - timeA
+        }),
       })),
     })),
   }))

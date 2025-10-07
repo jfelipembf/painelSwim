@@ -150,6 +150,12 @@ const GradeEventModal = ({
   const [draftEvaluations, setDraftEvaluations] = useState({})
 
   const currentTopicKey = useMemo(() => (selectedTopic ? selectedTopic : "__default__"), [selectedTopic])
+  const totalObjectives = objectives.length
+  const activeObjectiveIndex = useMemo(
+    () => objectives.findIndex((objective) => objective.id === selectedObjective),
+    [objectives, selectedObjective]
+  )
+  const activeObjectiveNumber = activeObjectiveIndex >= 0 ? activeObjectiveIndex + 1 : 0
 
   useEffect(() => {
     if (!event || objectives.length === 0) {
@@ -243,6 +249,12 @@ const GradeEventModal = ({
     () => objectives.findIndex((objective) => objective.id === selectedObjective),
     [objectives, selectedObjective]
   )
+
+  const activeTopicIndex = useMemo(
+    () => topicsForObjective.findIndex((topic) => topic.id === selectedTopic),
+    [topicsForObjective, selectedTopic]
+  )
+  const activeTopicNumber = activeTopicIndex >= 0 ? activeTopicIndex + 1 : 0
 
   const nextStep = useMemo(() => {
     if (activeObjectiveIndex === -1 || objectives.length === 0) return null
@@ -405,7 +417,7 @@ const GradeEventModal = ({
               </Col>
             </Row>
 
-            <Row className="g-3 mb-4 align-items-end">
+            <Row className="g-3 mb-3 align-items-end">
               <Col md={5}>
                 <FormGroup>
                   <Label htmlFor="eventObjective">Objetivo</Label>
@@ -441,7 +453,7 @@ const GradeEventModal = ({
               </Col>
               <Col md={3} className="d-grid">
                 <Button
-                  color="secondary"
+                  color={nextStep ? "primary" : "secondary"}
                   onClick={handleNextStep}
                   disabled={!nextStep}
                 >
@@ -450,11 +462,25 @@ const GradeEventModal = ({
               </Col>
             </Row>
 
+            <div className="d-flex justify-content-between align-items-center bg-light rounded px-3 py-2 mb-3">
+              <div>
+                <span className="badge bg-primary me-2">
+                  Objetivo {activeObjectiveNumber || 0}/{totalObjectives || 0}
+                </span>
+                <span className="fw-semibold">{selectedObjectiveData?.name || "Selecione um objetivo"}</span>
+              </div>
+              <div className="text-muted small">
+                {topicsForObjective.length > 0
+                  ? `Tópico ${activeTopicNumber || 0}/${topicsForObjective.length}`
+                  : "Objetivo sem tópicos"}
+              </div>
+            </div>
+
             <Table responsive className="align-middle">
               <thead className="table-light">
                 <tr>
-                  <th>Aluno</th>
-                  <th className="text-end">Avaliação</th>
+                  <th style={{ width: "55%" }}>Aluno</th>
+                  <th className="text-end" style={{ width: "45%" }}>Avaliação</th>
                 </tr>
               </thead>
               <tbody>
@@ -485,7 +511,7 @@ const GradeEventModal = ({
                           </div>
                         </div>
                       </td>
-                      <td className="text-end" style={{ minWidth: "200px" }}>
+                      <td className="text-end" style={{ minWidth: "220px" }}>
                         <Input
                           type="select"
                           value={evaluations[student.id] || defaultLevelId}

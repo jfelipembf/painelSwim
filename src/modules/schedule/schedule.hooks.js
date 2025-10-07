@@ -50,6 +50,8 @@ const expandEntriesToWeek = (entries, weekStart, weekEnd) => {
     return [{
       id: `${entry.id}-${candidate.toISOString()}`,
       scheduleId: entry.id,
+      academyId: entry.academyId,
+      activityId: entry.activityId,
       activityName: entry.activityName,
       activityColor: entry.activityColor,
       areaId: entry.areaId,
@@ -67,6 +69,8 @@ const expandEntriesToWeek = (entries, weekStart, weekEnd) => {
       accentColor: entry.accentColor,
       objectives: entry.objectives,
       students: entry.students,
+      activitySnapshot: entry.meta?.activitySnapshot || entry.meta?.activity || null,
+      scheduleSnapshot: entry.meta || null,
       meta: entry,
     }]
   })

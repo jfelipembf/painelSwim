@@ -2,6 +2,7 @@ import { createContext, useContext, useMemo, useState } from "react"
 import { toast } from "react-toastify"
 
 import { useAuth } from "../auth/AuthContext"
+import { getAcademyId } from "../utils/getAcademyId"
 import {
   createArea,
   updateArea,
@@ -14,7 +15,7 @@ const AreasContext = createContext(null)
 
 export const AreasProvider = ({ children, config }) => {
   const { user } = useAuth()
-  const academyId = config?.academyId ?? user?.academyId ?? null
+  const academyId = getAcademyId({ config, user })
 
   const data = useAreasData({ academyId })
   const [selectedArea, setSelectedArea] = useState(null)

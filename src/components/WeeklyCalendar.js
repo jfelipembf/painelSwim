@@ -4,7 +4,7 @@ import { Row, Col, Card, CardBody, Button } from "reactstrap"
 // Importar componentes e constantes da pasta Grade
 import GradeEvent from "../pages/Grade/components/GradeEvent"
 import { filters, WEEK_DAYS, timeSlots } from "../constants/weekdays"
-import { useSchedule, useClients } from "../contexts"
+import { useSchedule, useEnrollments } from "../contexts"
 import { useEnrollmentsData } from "../modules/enrollments"
 
 // Alias para manter consistência
@@ -23,9 +23,28 @@ const WeeklyCalendar = ({ onEventSelect, showToolbar = true, selectedEventId = n
     getEventsForSlot,
     getWeekRangeText,
     scheduleLoading,
+    filteredEvents,
   } = useSchedule()
-  const { academyId } = useClients()
-  const { enrollments } = useEnrollmentsData({ academyId })
+  const { academyId } = useEnrollments()
+  const scheduleIds = useMemo(() => {
+    const ids = new Set()
+    filteredEvents.forEach((event) => {
+      const key = event?.scheduleId || event?.id
+      if (key !== undefined && key !== null) {
+        ids.add(String(key))
+      }
+    })
+    if (selectedEventId) ids.add(String(selectedEventId))
+    if (Array.isArray(selectedEventIds)) {
+      selectedEventIds.forEach((id) => {
+        if (id !== undefined && id !== null) {
+          ids.add(String(id))
+        }
+      })
+    }
+    return Array.from(ids)
+  }, [filteredEvents, selectedEventId, selectedEventIds])
+  const { enrollments } = useEnrollmentsData({ academyId, scheduleIds, onlyActive: true })
   const selectionSet = useMemo(() => {
     const set = new Set()
     if (selectedEventId) set.add(String(selectedEventId))
@@ -58,10 +77,14 @@ const WeeklyCalendar = ({ onEventSelect, showToolbar = true, selectedEventId = n
 
       const entry = {
         id: String(clientSnapshot.id || enrollment.clientId || key),
+        enrollmentId: enrollment.id,
+        clientId: enrollment.clientId,
         fullName: displayName,
         firstName: clientSnapshot.firstName || displayName,
         lastName: clientSnapshot.lastName || "",
         photoUrl: clientSnapshot.photoUrl || "",
+        name: displayName,
+        stage: enrollment.stage || enrollment.plan || enrollment.scheduleSnapshot?.plan || "",
         enrollment,
         lastEvaluations: enrollment.lastEvaluations || {},
       }
@@ -176,11 +199,18 @@ const WeeklyCalendar = ({ onEventSelect, showToolbar = true, selectedEventId = n
                                   ? studentsFromEnrollments
                                   : (event.students || [])
 
+                                const eventWithEnrollments = {
+                                  ...event,
+                                  isSelected,
+                                  capacity,
+                                  students,
+                                }
+
                                 return (
                                   <GradeEvent
                                     key={event.id}
-                                    event={{ ...event, isSelected, capacity, students }}
-                                    onSelect={() => handleSelect(event)}
+                                    event={eventWithEnrollments}
+                                    onSelect={() => handleSelect(eventWithEnrollments)}
                                   />
                                 )
                               })

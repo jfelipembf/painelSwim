@@ -43,3 +43,12 @@ export const timeSlots = [
   "21:15",
   "22:00",
 ]
+
+const weekdays = {
+  filters,
+  dayLabels,
+  WEEK_DAYS,
+  timeSlots,
+}
+
+export default weekdays

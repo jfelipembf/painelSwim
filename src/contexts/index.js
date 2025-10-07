@@ -7,3 +7,4 @@ export { ActivitiesProvider, useActivities } from "./activities/ActivitiesContex
 export { AreasProvider, useAreas } from "./areas/AreasContext"
 export { StaffProvider, useStaff } from "./staff/StaffContext"
 export { ClientsProvider, useClients } from "./clients/ClientsContext"
+export { EnrollmentsProvider, useEnrollments } from "./enrollments/EnrollmentsContext"

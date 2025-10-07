@@ -2,6 +2,7 @@ import { createContext, useContext, useMemo, useState } from "react"
 import { toast } from "react-toastify"
 
 import { useAuth } from "../auth/AuthContext"
+import { getAcademyId } from "../utils/getAcademyId"
 import {
   createActivity,
   updateActivity,
@@ -14,7 +15,7 @@ const ActivitiesContext = createContext(null)
 
 export const ActivitiesProvider = ({ children, config }) => {
   const { user } = useAuth()
-  const academyId = config?.academyId ?? user?.academyId ?? null
+  const academyId = getAcademyId({ config, user })
 
   const data = useActivitiesData({ academyId })
   const [selectedActivity, setSelectedActivity] = useState(null)

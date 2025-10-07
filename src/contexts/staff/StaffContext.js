@@ -2,6 +2,7 @@ import { createContext, useContext, useMemo, useState } from "react"
 import { toast } from "react-toastify"
 
 import { useAuth } from "../auth/AuthContext"
+import { getAcademyId } from "../utils/getAcademyId"
 import {
   createStaff,
   updateStaff,
@@ -14,7 +15,7 @@ const StaffContext = createContext(null)
 
 export const StaffProvider = ({ children, config }) => {
   const { user } = useAuth()
-  const academyId = config?.academyId ?? user?.academyId ?? null
+  const academyId = getAcademyId({ config, user })
 
   const data = useStaffData({ academyId })
   const [selectedStaff, setSelectedStaff] = useState(null)

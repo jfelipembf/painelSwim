@@ -4,6 +4,7 @@ import { useScheduleData } from "../../modules/schedule/schedule.hooks"
 import { DEFAULT_SCHEDULE_CONFIG } from "../../modules/schedule/schedule.types"
 import { useGrade } from "../../hooks/useGrade"
 import { useAuth } from "../auth/AuthContext"
+import { getAcademyId } from "../utils/getAcademyId"
 import {
   createScheduleItem,
   updateScheduleItem,
@@ -24,7 +25,7 @@ export const ScheduleProvider = ({ children, config }) => {
   const grade = useGrade({ initialFilter: weekFilter })
   const { setEventSource, selectedEvent, ...gradeRest } = grade
 
-  const academyId = configAcademyId || user?.academyId || null
+  const academyId = getAcademyId({ config: { academyId: configAcademyId }, user })
   const filters = useMemo(() => ({}), [])
 
   const selectedEventId = selectedEvent?.meta?.id || selectedEvent?.meta?.scheduleId || selectedEvent?.scheduleId || selectedEvent?.id || null

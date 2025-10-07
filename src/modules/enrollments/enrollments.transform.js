@@ -19,6 +19,7 @@ export const normalizeEnrollmentDoc = (doc) => {
     canceledAt: normalizeTimestamp(data.canceledAt || null),
     clientSnapshot: data.clientSnapshot || null,
     scheduleSnapshot: data.scheduleSnapshot || null,
+    lastEvaluations: data.lastEvaluations || {},
     createdAt: normalizeTimestamp(data.createdAt),
     updatedAt: normalizeTimestamp(data.updatedAt),
     deletedAt: normalizeTimestamp(data.deletedAt),

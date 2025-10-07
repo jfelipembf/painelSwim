@@ -9,6 +9,12 @@ export const normalizeScheduleDoc = (doc) => {
   if (!doc?.id) return null
   const data = doc.data ? doc.data() : doc
 
+  const academyId = data.academyId
+    || data.academy?.id
+    || data.academyIdRef
+    || data.meta?.academyId
+    || null
+
   const startDate = normalizeTimestamp(data.startDate || data.firstOccurrence || data.startTime)
   const rawDay = typeof data.dayOfWeek === "number"
     ? data.dayOfWeek
@@ -23,7 +29,7 @@ export const normalizeScheduleDoc = (doc) => {
 
   return {
     id: doc.id,
-    academyId: data.academyId || null,
+    academyId,
     activityId: data.activityId || null,
     activityName: data.activityName || data.title || "",
     activityColor: data.activityColor || null,

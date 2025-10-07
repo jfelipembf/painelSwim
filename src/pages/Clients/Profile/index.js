@@ -25,7 +25,7 @@ import classnames from "classnames"
 import { toast } from "react-toastify"
 
 import { setBreadcrumbItems } from "../../../store/Breadcrumb/actions"
-import { useClients } from "../../../contexts"
+import { useClients, useEnrollments } from "../../../contexts"
 
 import MatriculasTab from "./MatriculasTab"
 import AvaliacoesTab from "./AvaliacoesTab"
@@ -34,7 +34,8 @@ const Profile = ({ setBreadcrumbItems }) => {
   document.title = "Perfil | Painel Swim"
 
   const { id } = useParams()
-  const { clients, loading, error, removeEnrollment } = useClients()
+  const { clients, loading, error } = useClients()
+  const { withdrawEnrollment } = useEnrollments()
   const [activeTab, setActiveTab] = useState("profile")
   const [isEditing, setIsEditing] = useState(false)
   const [removingEnrollmentId, setRemovingEnrollmentId] = useState(null)
@@ -147,7 +148,7 @@ const Profile = ({ setBreadcrumbItems }) => {
     }
 
     setRemovingEnrollmentId(enrollmentId)
-    removeEnrollment({ enrollmentId })
+    withdrawEnrollment({ enrollmentId })
       .catch((err) => {
         const message = err?.message || "Não foi possível remover a matrícula."
         toast.error(message)

@@ -20,13 +20,18 @@ const MatriculasTab = ({
   const { enrollments: matriculas, loading, error } = useEnrollmentsData({ clientId: clienteId })
 
   const getStatusBadge = (status) => {
+    const normalized = String(status || '').toLowerCase()
     const statusMap = {
       ativo: { text: 'Ativa', color: 'success' },
+      active: { text: 'Ativa', color: 'success' },
       inativo: { text: 'Inativa', color: 'secondary' },
+      inactive: { text: 'Inativa', color: 'secondary' },
       cancelada: { text: 'Cancelada', color: 'danger' },
-      pendente: { text: 'Pendente', color: 'warning' }
+      canceled: { text: 'Cancelada', color: 'danger' },
+      pendente: { text: 'Pendente', color: 'warning' },
+      pending: { text: 'Pendente', color: 'warning' },
     }
-    return statusMap[status] || { text: 'Desconhecido', color: 'secondary' }
+    return statusMap[normalized] || { text: 'Desconhecido', color: 'secondary' }
   }
 
   const fallbackName = `#${clienteId}`

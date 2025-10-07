@@ -15,6 +15,8 @@ import {
   Label,
 } from "reactstrap"
 
+import { useActivities } from "../../../contexts"
+
 // Helpers ---------------------------------------------------------------
 const toStr = v => (v === undefined || v === null ? "" : String(v))
 
@@ -22,21 +24,75 @@ const normalizeObjectives = (rawList) => {
   const list = Array.isArray(rawList) ? rawList : []
   return list
     .filter(Boolean)
-    .map((obj) => ({
-      id: toStr(obj.id),
-      name: obj.name || obj.title || "Objetivo",
-      topics: (obj.topics || obj.activityTopics || [])
+    .map((obj) => {
+      const objectiveId = toStr(
+        obj.id
+        ?? obj.uid
+        ?? obj.key
+        ?? obj.slug
+        ?? obj.identifier
+        ?? obj.name
+      )
+
+      const topics = (obj.topics || obj.activityTopics || [])
         .filter(Boolean)
-        .map((t) => ({ id: toStr(t.id), name: t.name || t.title || "Tópico" })),
-    }))
+        .map((topic) => ({
+          id: toStr(
+            topic.id
+            ?? topic.uid
+            ?? topic.key
+            ?? topic.slug
+            ?? topic.identifier
+            ?? `${objectiveId}-${topic.name || topic.title}`
+          ),
+          name: topic.name || topic.title || "Tópico",
+        }))
+
+      return {
+        id: objectiveId,
+        name: obj.name || obj.title || "Objetivo",
+        topics,
+      }
+    })
+}
+
+const mergeObjectiveBuckets = (...buckets) => {
+  const objectiveMap = new Map()
+
+  buckets.forEach((bucket) => {
+    bucket.forEach((objective) => {
+      if (!objective?.id) return
+
+      const existing = objectiveMap.get(objective.id)
+      if (!existing) {
+        objectiveMap.set(objective.id, {
+          ...objective,
+          topics: [...objective.topics],
+        })
+        return
+      }
+
+      const topicMap = new Map(existing.topics.map((topic) => [topic.id, topic]))
+      objective.topics.forEach((topic) => {
+        if (!topic?.id) return
+        if (!topicMap.has(topic.id)) {
+          topicMap.set(topic.id, topic)
+        }
+      })
+      existing.topics = Array.from(topicMap.values())
+    })
+  })
+
+  return Array.from(objectiveMap.values())
 }
 
 // Dados mock de níveis de avaliação (sem conexão com banco)
 const mockEvaluationLevels = [
-  { id: "level-1", name: "Não Satisfatório" },
-  { id: "level-2", name: "Precisa Melhorar" },
-  { id: "level-3", name: "Satisfatório" },
-  { id: "level-4", name: "Excelente" }
+  { id: "level-na", value: "level-na", label: "Não avaliado", score: 0 },
+  { id: "level-1", value: "level-1", label: "Iniciante", score: 1 },
+  { id: "level-2", value: "level-2", label: "Regular", score: 2 },
+  { id: "level-3", value: "level-3", label: "Bom", score: 3 },
+  { id: "level-4", value: "level-4", label: "Muito bom", score: 4 },
 ]
 
 const GradeEventModal = ({
@@ -46,6 +102,7 @@ const GradeEventModal = ({
   onSave = undefined,
   isSaving = false,
 }) => {
+  const { activities } = useActivities()
   // Removido: const { academyId } = useAcademyContext()
   // Removido: const { levels, loading: levelsLoading } = useLevels({ autoFetch: true })
 
@@ -54,20 +111,45 @@ const GradeEventModal = ({
   const levelsLoading = false
 
   // Get default level for fallback
-  const defaultLevelId = "level-3" // "Satisfatório" como padrão
+  const defaultLevelId = "level-na" // "Não avaliado" como padrão
 
   // Derive accent / color (activity color has priority)
-  const accentColor = event?.activityColor || event?.accentColor || null
+  const activityId = useMemo(() => (
+    event?.activityId
+    || event?.activitySnapshot?.id
+    || event?.scheduleSnapshot?.activityId
+  ), [event])
+
+  const activityFromContext = useMemo(() => {
+    if (!activityId || !Array.isArray(activities)) return null
+    return activities.find((item) => String(item.id) === String(activityId)) || null
+  }, [activities, activityId])
+
+  const activityColor = event?.activityColor
+    || event?.activitySnapshot?.color
+    || event?.scheduleSnapshot?.color
+    || activityFromContext?.color
+    || activityFromContext?.accentColor
+    || null
+
+  const accentColor = activityColor || event?.accentColor || null
   const accentVariant = event?.accent || "primary"
   const accentClass = `bg-${accentVariant}`
   // Usar accentColor se disponível, senão usar cores padrão baseadas no variant
-  const accentStyle = accentColor ? { backgroundColor: accentColor } : {}
+  const accentStyle = accentColor
+    ? {
+      background: `linear-gradient(135deg, ${accentColor} 0%, ${accentColor}CC 100%)`,
+    }
+    : {}
 
   // Normalize objectives from either `event.objectives` or `event.activityObjectives`
   const objectives = useMemo(() => {
-    const raw = event?.objectives ?? event?.activityObjectives ?? []
-    return normalizeObjectives(raw)
-  }, [event])
+    const fromEvent = normalizeObjectives(event?.objectives ?? event?.activityObjectives ?? [])
+    const fromSnapshot = normalizeObjectives(event?.activitySnapshot?.objectives ?? event?.scheduleSnapshot?.activityObjectives ?? [])
+    const fromContext = normalizeObjectives(activityFromContext?.objectives ?? [])
+
+    return mergeObjectiveBuckets(fromEvent, fromSnapshot, fromContext)
+  }, [activityFromContext, event])
 
   // Normalize students shape
   const students = useMemo(
@@ -75,10 +157,12 @@ const GradeEventModal = ({
       (event?.students || []).map((student, idx) => ({
         id:
           toStr(student.id || student.studentId || student.enrollmentId || idx),
+        enrollmentId: toStr(student.enrollmentId || student.enrollment?.id || student.id || idx),
         name: student.name || student.studentName || student.fullName || "Aluno",
         stage: student.stage || student.level || "",
         avatar: student.avatar || student.photoUrl || "",
         lastEvaluations: student.lastEvaluations || {},
+        enrollment: student.enrollment || null,
       })),
     [event]
   )
@@ -143,29 +227,46 @@ const GradeEventModal = ({
     setEvaluations((prev) => ({ ...prev, [studentId]: toStr(value) }))
   }
 
+  const topicsForObjective = useMemo(() => {
+    return objectives.find((o) => o.id === selectedObjective)?.topics || []
+  }, [objectives, selectedObjective])
+
+  const selectedObjectiveData = useMemo(
+    () => objectives.find((objective) => objective.id === selectedObjective) || null,
+    [objectives, selectedObjective]
+  )
+
+  const selectedTopicData = useMemo(
+    () => topicsForObjective.find((topic) => topic.id === selectedTopic) || null,
+    [topicsForObjective, selectedTopic]
+  )
+
   const handleSaveClick = () => {
     if (typeof onSave === "function") {
       onSave({
         objectiveId: selectedObjective,
         topicId: selectedTopic,
+        objective: selectedObjectiveData,
+        topic: selectedTopicData,
+        levels: dynamicEvaluationLevels,
         evaluations,
         students,
+        event,
       })
     } else {
       toggle()
     }
   }
 
-  const topicsForObjective = useMemo(() => {
-    return objectives.find((o) => o.id === selectedObjective)?.topics || []
-  }, [objectives, selectedObjective])
-
   // Titles — show activity name only once
   const displayTitle = useMemo(() => {
-    const activityName = (event?.activityName || "").trim()
+    const activityName = (event?.activityName
+      || event?.activitySnapshot?.name
+      || activityFromContext?.name
+      || "").trim()
     const title = (event?.title || "").trim()
     return activityName || title || "Turma"
-  }, [event])
+  }, [activityFromContext, event])
 
   return (
     <Modal isOpen={isOpen} toggle={toggle} size="lg" centered contentClassName="grade-event-modal">
@@ -292,19 +393,20 @@ const GradeEventModal = ({
                       <div className="d-flex align-items-center gap-3">
                         <div className="grade-event-modal__student-avatar">
                           {student.avatar ? (
-                            <img src={student.avatar} alt={student.name} />
+                            <img src={student.avatar} alt={student.name || student.fullName || "Aluno"} />
                           ) : (
                             <img
-                              src={`https://ui-avatars.com/api/?name=${encodeURIComponent(student.name)}&background=random&color=fff&size=42`}
-                              alt={student.name}
+                              src={`https://ui-avatars.com/api/?name=${encodeURIComponent(student.name || student.fullName || "Aluno")}&background=random&color=fff&size=42`}
+                              alt={student.name || student.fullName || "Aluno"}
                               onError={(e) => {
-                                e.target.src = `https://ui-avatars.com/api/?name=${student.name.charAt(0)}&background=6c757d&color=fff&size=42`
+                                const fallbackInitial = (student.name || student.fullName || "A").charAt(0)
+                                e.target.src = `https://ui-avatars.com/api/?name=${fallbackInitial}&background=6c757d&color=fff&size=42`
                               }}
                             />
                           )}
                         </div>
                         <div className="d-flex flex-column">
-                          <span className="fw-semibold">{student.name}</span>
+                          <span className="fw-semibold">{student.name || student.fullName || "Aluno"}</span>
                           {student.stage && (
                             <small className="text-muted">{student.stage}</small>
                           )}

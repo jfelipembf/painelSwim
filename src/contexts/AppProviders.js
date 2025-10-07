@@ -5,6 +5,7 @@ import { ActivitiesProvider } from "./activities/ActivitiesContext"
 import { AreasProvider } from "./areas/AreasContext"
 import { StaffProvider } from "./staff/StaffContext"
 import { ClientsProvider } from "./clients/ClientsContext"
+import { EnrollmentsProvider } from "./enrollments/EnrollmentsContext"
 import { ScheduleProvider } from "./schedule/ScheduleContext"
 import { ToastContainer } from "react-toastify"
 
@@ -16,20 +17,22 @@ const AppProviders = ({ children }) => (
           <AreasProvider>
             <StaffProvider>
               <ClientsProvider>
-                <ScheduleProvider>
-                  <>
-                    {children}
-                    <ToastContainer
-                      position="top-right"
-                      autoClose={4000}
-                      newestOnTop
-                      closeOnClick
-                      pauseOnHover
-                      theme="colored"
-                      limit={3}
-                    />
-                  </>
-                </ScheduleProvider>
+                <EnrollmentsProvider>
+                  <ScheduleProvider>
+                    <>
+                      {children}
+                      <ToastContainer
+                        position="top-right"
+                        autoClose={4000}
+                        newestOnTop
+                        closeOnClick
+                        pauseOnHover
+                        theme="colored"
+                        limit={3}
+                      />
+                    </>
+                  </ScheduleProvider>
+                </EnrollmentsProvider>
               </ClientsProvider>
             </StaffProvider>
           </AreasProvider>

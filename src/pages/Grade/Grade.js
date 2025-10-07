@@ -19,6 +19,7 @@ const Grade = ({ setBreadcrumbItems }) => {
     isModalOpen,
     closeModal,
     handleSaveEvaluations,
+    isSavingEvaluations,
   } = useSchedule()
 
   return (
@@ -31,7 +32,7 @@ const Grade = ({ setBreadcrumbItems }) => {
         toggle={closeModal}
         event={selectedEvent}
         onSave={handleSaveEvaluations}
-        isSaving={false}
+        isSaving={isSavingEvaluations}
       />
     </React.Fragment>
   )

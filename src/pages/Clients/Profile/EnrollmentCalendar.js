@@ -6,7 +6,7 @@ import { Button, Alert, Spinner } from "reactstrap"
 import { toast } from "react-toastify"
 
 import WeeklyCalendar from "../../../components/WeeklyCalendar"
-import { useClients } from "../../../contexts"
+import { useClients, useEnrollments } from "../../../contexts"
 import { useEnrollmentsData } from "../../../modules/enrollments"
 import { setBreadcrumbItems } from "../../../store/actions"
 import { useBreadcrumbs } from "../../../hooks"
@@ -16,7 +16,8 @@ const EnrollmentCalendar = ({ setBreadcrumbItems }) => {
 
   const { id } = useParams()
   const navigate = useNavigate()
-  const { clients, loading, error, enrollClient } = useClients()
+  const { clients, loading, error } = useClients()
+  const { enrollClient } = useEnrollments()
   const { enrollments: clientEnrollments } = useEnrollmentsData({ clientId: id })
   const [selectedEvent, setSelectedEvent] = useState(null)
   const [confirming, setConfirming] = useState(false)
@@ -35,28 +36,33 @@ const EnrollmentCalendar = ({ setBreadcrumbItems }) => {
     try {
       setConfirming(true)
       const scheduleId = selectedEvent.scheduleId || selectedEvent.id
-    await enrollClient({
-      clientId: id,
-      schedule: {
-        scheduleId,
-        activityId: selectedEvent.activityId,
-        activityName: selectedEvent.activityName,
-        time: selectedEvent.time || selectedEvent.startTime || "",
-        dayOfWeek: selectedEvent.dayOfWeek ?? null,
-        startTime: selectedEvent.startTime || "",
-        endTime: selectedEvent.endTime || "",
-        startDate: selectedEvent.startDate instanceof Date
-          ? selectedEvent.startDate.toISOString()
-          : selectedEvent.startDate || null,
-        price: selectedEvent.price || selectedEvent.valor || null,
-        plan: selectedEvent.plan || selectedEvent.plano || "",
-        teacher: selectedEvent.teacher || "",
-        staffId: selectedEvent.staffId || selectedEvent.teacherId || null,
-        areaId: selectedEvent.areaId || null,
-        areaName: selectedEvent.areaName || selectedEvent.location || "",
-      },
-      existingEnrollments: clientEnrollments,
-    })
+      await enrollClient({
+        clientId: id,
+        client,
+        schedule: {
+          scheduleId,
+          activityId: selectedEvent.activityId,
+          activityName: selectedEvent.activityName,
+          time: selectedEvent.time || selectedEvent.startTime || "",
+          dayOfWeek: selectedEvent.dayOfWeek ?? null,
+          startTime: selectedEvent.startTime || "",
+          endTime: selectedEvent.endTime || "",
+          startDate: selectedEvent.startDate instanceof Date
+            ? selectedEvent.startDate.toISOString()
+            : selectedEvent.startDate || null,
+          endDate: selectedEvent.endDate instanceof Date
+            ? selectedEvent.endDate.toISOString()
+            : selectedEvent.endDate || null,
+          price: selectedEvent.price || selectedEvent.valor || null,
+          plan: selectedEvent.plan || selectedEvent.plano || "",
+          teacher: selectedEvent.teacher || "",
+          staffId: selectedEvent.staffId || selectedEvent.teacherId || null,
+          areaId: selectedEvent.areaId || null,
+          areaName: selectedEvent.areaName || selectedEvent.location || "",
+          capacity: selectedEvent.capacity || null,
+        },
+        existingEnrollments: clientEnrollments,
+      })
       navigate(`/clients/profile/${id}`)
     } catch (error) {
       const message = error?.message || "Não foi possível realizar a matrícula."

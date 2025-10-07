@@ -12,6 +12,7 @@ import staticEvents from "../data/EventsData"
 import { toast } from "react-toastify"
 import { useAuth, useEnrollments } from "../contexts"
 import { createEvaluationsBatch } from "../modules/evaluations"
+import { DEFAULT_EVALUATION_LEVELS, buildEvaluationLevelsMap } from "../constants/evaluationLevels"
 
 const toKey = (value) => (value === null || value === undefined ? "" : String(value))
 const toIsoString = (value) => {
@@ -136,21 +137,13 @@ export const useGrade = ({ initialDate, initialFilter = "todos", events, onEvent
       }
       : null
 
-    const levelsById = Array.isArray(levels)
-      ? levels.reduce((acc, level) => {
-        const key = level?.value || level?.id
-        if (key) acc[String(key)] = level
-        return acc
-      }, {})
-      : {}
+    const evaluationLevels = Array.isArray(levels) && levels.length > 0
+      ? levels
+      : DEFAULT_EVALUATION_LEVELS
 
-    const resolveLevelMeta = (value) => {
-      const meta = levelsById[String(value)] || null
-      return {
-        label: meta?.label || meta?.name || "",
-        score: typeof meta?.score === "number" ? meta.score : null,
-      }
-    }
+    const levelsById = buildEvaluationLevelsMap(evaluationLevels)
+
+    const resolveLevelMeta = (value) => levelsById[String(value)] || { label: "", score: null }
     const now = new Date()
     const evaluatedAtIso = now.toISOString()
 

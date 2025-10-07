@@ -2,12 +2,17 @@ import {
   addDoc,
   collection,
   doc,
+  onSnapshot,
+  orderBy,
+  query,
   serverTimestamp,
+  where,
   writeBatch,
 } from "firebase/firestore"
 
 import { getFirebaseBackend } from "../../helpers/firebase_helper"
 import { EVALUATIONS_COLLECTION } from "./evaluations.types"
+import { mapEvaluationsSnapshot } from "./evaluations.transform"
 
 const getDb = () => {
   const backend = getFirebaseBackend()
@@ -47,4 +52,36 @@ export const createEvaluationsBatchDoc = async ({ evaluations = [] }) => {
 
   await batch.commit()
   return createdIds
+}
+
+export const listenEvaluations = ({
+  academyId,
+  clientId,
+  scheduleId,
+  objectiveId,
+  onData,
+  onError,
+}) => {
+  const db = getDb()
+  const filters = []
+
+  if (academyId) filters.push(where("academyId", "==", academyId))
+  if (clientId) filters.push(where("clientId", "==", clientId))
+  if (scheduleId) filters.push(where("scheduleId", "==", scheduleId))
+  if (objectiveId) filters.push(where("objectiveId", "==", objectiveId))
+
+  const q = query(
+    collection(db, EVALUATIONS_COLLECTION),
+    ...filters,
+    orderBy("evaluatedAt", "desc")
+  )
+
+  return onSnapshot(
+    q,
+    (snapshot) => onData(mapEvaluationsSnapshot(snapshot)),
+    (error) => {
+      console.error("listenEvaluations", error)
+      if (onError) onError(error)
+    }
+  )
 }

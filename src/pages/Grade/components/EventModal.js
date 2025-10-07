@@ -16,6 +16,7 @@ import {
 } from "reactstrap"
 
 import { useActivities } from "../../../contexts"
+import { DEFAULT_EVALUATION_LEVELS } from "../../../constants/evaluationLevels"
 
 // Helpers ---------------------------------------------------------------
 const toStr = v => (v === undefined || v === null ? "" : String(v))
@@ -87,14 +88,6 @@ const mergeObjectiveBuckets = (...buckets) => {
 }
 
 // Dados mock de níveis de avaliação (sem conexão com banco)
-const mockEvaluationLevels = [
-  { id: "level-na", value: "level-na", label: "Não avaliado", score: 0 },
-  { id: "level-1", value: "level-1", label: "Iniciante", score: 1 },
-  { id: "level-2", value: "level-2", label: "Regular", score: 2 },
-  { id: "level-3", value: "level-3", label: "Bom", score: 3 },
-  { id: "level-4", value: "level-4", label: "Muito bom", score: 4 },
-]
-
 const GradeEventModal = ({
   isOpen,
   toggle,
@@ -106,8 +99,8 @@ const GradeEventModal = ({
   // Removido: const { academyId } = useAcademyContext()
   // Removido: const { levels, loading: levelsLoading } = useLevels({ autoFetch: true })
 
-  // Usar níveis mock em vez de buscar do banco
-  const dynamicEvaluationLevels = mockEvaluationLevels
+  // Usar níveis padrão em vez de buscar do banco
+  const dynamicEvaluationLevels = DEFAULT_EVALUATION_LEVELS
   const levelsLoading = false
 
   // Get default level for fallback

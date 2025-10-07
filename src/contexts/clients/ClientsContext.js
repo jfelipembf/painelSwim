@@ -9,6 +9,10 @@ import {
 } from "../../modules/clients"
 import { useClientsData } from "../../modules/clients/clients.hooks"
 import { uploadImageAndGetUrl } from "../../helpers/storage"
+import {
+  createEnrollment,
+  softDeleteEnrollment,
+} from "../../modules/enrollments"
 
 const ClientsContext = createContext(null)
 
@@ -47,7 +51,9 @@ export const ClientsProvider = ({ children, config }) => {
       data: {
         ...dataPayload,
         photoUrl,
-        matriculas: Array.isArray(matriculas) ? matriculas : (Array.isArray(enrollments) ? enrollments : []),
+        enrollments: Array.isArray(enrollments)
+          ? enrollments
+          : (Array.isArray(matriculas) ? matriculas : []),
       },
     })
     toast.success("Cliente criado com sucesso!")
@@ -60,13 +66,15 @@ export const ClientsProvider = ({ children, config }) => {
       photoUrl = await handlePhotoUpload({ id, file: payload.photoFile }) || photoUrl
     }
 
-    const { photoFile, matriculas, ...dataPayload } = payload
+    const { photoFile, matriculas, enrollments, ...dataPayload } = payload
     await updateClient({
       id,
       data: {
         ...dataPayload,
         photoUrl,
-        ...(matriculas ? { matriculas } : {}),
+        ...(Array.isArray(enrollments)
+          ? { enrollments }
+          : (Array.isArray(matriculas) ? { enrollments: matriculas } : {})),
       },
     })
     toast.success("Cliente atualizado com sucesso!")
@@ -82,53 +90,65 @@ export const ClientsProvider = ({ children, config }) => {
   const getClientById = (clientId) =>
     (data.clients || []).find((item) => String(item.id) === String(clientId)) || null
 
-  const getEnrollments = (client) => {
-    if (!client) return []
-    const list = client.enrollments || client.meta?.matriculas || []
-    return Array.isArray(list) ? list : []
-  }
-
-  const handleEnrollInSchedule = async ({ clientId, enrollment }) => {
-    if (!clientId || !enrollment) throw new Error("Dados incompletos para matrícula.")
+  const handleEnrollInSchedule = async ({ clientId, schedule, existingEnrollments = [] }) => {
+    if (!clientId || !schedule) throw new Error("Dados incompletos para matrícula.")
     const client = getClientById(clientId)
     if (!client) throw new Error("Cliente não encontrado para matrícula.")
 
-    const currentEnrollments = getEnrollments(client)
-    const scheduleId = enrollment.scheduleId || enrollment.id
+    const scheduleId = schedule.scheduleId || schedule.id
     if (!scheduleId) throw new Error("É necessário informar o scheduleId da turma.")
 
-    const alreadyEnrolled = currentEnrollments.some((item) => String(item.scheduleId) === String(scheduleId))
+    const alreadyEnrolled = Array.isArray(existingEnrollments)
+      && existingEnrollments.some((item) => String(item.scheduleId) === String(scheduleId))
     if (alreadyEnrolled) {
       toast.info("Cliente já está matriculado nesta turma.")
-      return clientId
+      return null
     }
 
-    const normalized = {
-      ...enrollment,
-      scheduleId,
-      id: enrollment.id || scheduleId,
-      status: enrollment.status || "ativo",
-      enrolledAt: enrollment.enrolledAt || new Date().toISOString(),
+    const clientSnapshot = {
+      id: client.id,
+      firstName: client.firstName || "",
+      lastName: client.lastName || "",
+      fullName: client.fullName || `${client.firstName || ""} ${client.lastName || ""}`.trim() || client.email,
+      photoUrl: client.photoUrl || "",
+      email: client.email || "",
     }
 
-    await updateClient({ id: clientId, data: { matriculas: [...currentEnrollments, normalized] } })
+    const scheduleSnapshot = {
+      id: scheduleId,
+      activityId: schedule.activityId || null,
+      activityName: schedule.activityName || schedule.title || "",
+      startTime: schedule.startTime || "",
+      endTime: schedule.endTime || "",
+      time: schedule.time || "",
+      dayOfWeek: schedule.dayOfWeek ?? null,
+      areaId: schedule.areaId || null,
+      areaName: schedule.areaName || schedule.location || "",
+      teacherId: schedule.staffId || schedule.teacherId || null,
+      teacher: schedule.teacher || "",
+    }
+
+    await createEnrollment({
+      data: {
+        academyId,
+        clientId,
+        scheduleId,
+        status: schedule.status || "active",
+        enrolledAt: schedule.enrolledAt || new Date().toISOString(),
+        clientSnapshot,
+        scheduleSnapshot,
+      },
+    })
+
     toast.success("Matrícula realizada com sucesso!")
-    return clientId
+    return scheduleId
   }
 
-  const handleRemoveEnrollment = async ({ clientId, scheduleId }) => {
-    if (!clientId || !scheduleId) throw new Error("Dados incompletos para remover matrícula.")
-    const client = getClientById(clientId)
-    if (!client) throw new Error("Cliente não encontrado para remover matrícula.")
-
-    const currentEnrollments = getEnrollments(client)
-    const next = currentEnrollments.filter(
-      (item) => String(item.scheduleId) !== String(scheduleId)
-    )
-
-    await updateClient({ id: clientId, data: { matriculas: next } })
+  const handleRemoveEnrollment = async ({ enrollmentId }) => {
+    if (!enrollmentId) throw new Error("Dados incompletos para remover matrícula.")
+    await softDeleteEnrollment(enrollmentId)
     toast.success("Matrícula removida com sucesso!")
-    return clientId
+    return enrollmentId
   }
 
   const value = useMemo(() => ({

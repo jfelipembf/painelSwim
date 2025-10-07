@@ -39,7 +39,13 @@ const mockEvaluationLevels = [
   { id: "level-4", name: "Excelente" }
 ]
 
-const GradeEventModal = ({ isOpen, toggle, event, onSave, isSaving }) => {
+const GradeEventModal = ({
+  isOpen,
+  toggle,
+  event = null,
+  onSave = undefined,
+  isSaving = false,
+}) => {
   // Removido: const { academyId } = useAcademyContext()
   // Removido: const { levels, loading: levelsLoading } = useLevels({ autoFetch: true })
 
@@ -388,12 +394,6 @@ GradeEventModal.propTypes = {
   }),
   onSave: PropTypes.func,
   isSaving: PropTypes.bool,
-}
-
-GradeEventModal.defaultProps = {
-  event: null,
-  onSave: undefined,
-  isSaving: false,
 }
 
 export default GradeEventModal

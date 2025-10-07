@@ -5,6 +5,7 @@ import { Row, Col, Card, CardBody, Button } from "reactstrap"
 import GradeEvent from "../pages/Grade/components/GradeEvent"
 import { filters, WEEK_DAYS, timeSlots } from "../constants/weekdays"
 import { useSchedule, useClients } from "../contexts"
+import { useEnrollmentsData } from "../modules/enrollments"
 
 // Alias para manter consistência
 const TIME_SLOTS = timeSlots
@@ -23,7 +24,8 @@ const WeeklyCalendar = ({ onEventSelect, showToolbar = true, selectedEventId = n
     getWeekRangeText,
     scheduleLoading,
   } = useSchedule()
-  const { clients } = useClients()
+  const { academyId } = useClients()
+  const { enrollments } = useEnrollmentsData({ academyId })
   const selectionSet = useMemo(() => {
     const set = new Set()
     if (selectedEventId) set.add(String(selectedEventId))
@@ -37,21 +39,42 @@ const WeeklyCalendar = ({ onEventSelect, showToolbar = true, selectedEventId = n
     return set
   }, [selectedEventId, selectedEventIds])
 
-  const enrollmentCounts = useMemo(() => {
-    if (!Array.isArray(clients)) return new Map()
-    const map = new Map()
-    clients.forEach((client) => {
-      const enrollments = client?.enrollments || client?.meta?.matriculas || []
-      if (!Array.isArray(enrollments)) return
-      enrollments.forEach((item) => {
-        const scheduleKey = item?.scheduleId || item?.id
-        if (!scheduleKey) return
-        const key = String(scheduleKey)
-        map.set(key, (map.get(key) || 0) + 1)
-      })
+  const enrollmentDetails = useMemo(() => {
+    if (!Array.isArray(enrollments)) return { countMap: new Map(), detailMap: new Map() }
+    const countMap = new Map()
+    const detailMap = new Map()
+
+    enrollments.forEach((enrollment) => {
+      const key = enrollment.scheduleId ? String(enrollment.scheduleId) : null
+      if (!key) return
+
+      countMap.set(key, (countMap.get(key) || 0) + 1)
+
+      const clientSnapshot = enrollment.clientSnapshot || {}
+      const displayName = clientSnapshot.fullName
+        || `${clientSnapshot.firstName || ""} ${clientSnapshot.lastName || ""}`.trim()
+        || clientSnapshot.email
+        || "Aluno"
+
+      const entry = {
+        id: String(clientSnapshot.id || enrollment.clientId || key),
+        fullName: displayName,
+        firstName: clientSnapshot.firstName || displayName,
+        lastName: clientSnapshot.lastName || "",
+        photoUrl: clientSnapshot.photoUrl || "",
+        enrollment,
+        lastEvaluations: enrollment.lastEvaluations || {},
+      }
+
+      if (!detailMap.has(key)) {
+        detailMap.set(key, [entry])
+      } else {
+        detailMap.get(key).push(entry)
+      }
     })
-    return map
-  }, [clients])
+
+    return { countMap, detailMap }
+  }, [enrollments])
 
   const handleSelect = (event) => {
     if (typeof onEventSelect === "function") {
@@ -137,7 +160,11 @@ const WeeklyCalendar = ({ onEventSelect, showToolbar = true, selectedEventId = n
                                 const isSelected = identifiers.some((value) => selectionSet.has(value))
                                   || Boolean(event.isSelected)
                                 const filledFromEnrollments = identifiers.reduce((acc, value) => (
-                                  acc ?? enrollmentCounts.get(value)
+                                  acc ?? enrollmentDetails.countMap.get(value)
+                                ), null)
+
+                                const studentsFromEnrollments = identifiers.reduce((acc, value) => (
+                                  acc ?? enrollmentDetails.detailMap.get(value)
                                 ), null)
 
                                 const capacity = {
@@ -145,10 +172,14 @@ const WeeklyCalendar = ({ onEventSelect, showToolbar = true, selectedEventId = n
                                   filled: filledFromEnrollments ?? (event.capacity?.filled ?? 0),
                                 }
 
+                                const students = Array.isArray(studentsFromEnrollments)
+                                  ? studentsFromEnrollments
+                                  : (event.students || [])
+
                                 return (
                                   <GradeEvent
                                     key={event.id}
-                                    event={{ ...event, isSelected, capacity }}
+                                    event={{ ...event, isSelected, capacity, students }}
                                     onSelect={() => handleSelect(event)}
                                   />
                                 )

@@ -17,7 +17,9 @@ export const normalizeClientDoc = (doc) => {
   const firstName = normalizeString(data.firstName || data.nome || data.name || "")
   const lastName = normalizeString(data.lastName || data.sobrenome || "")
   const fullName = [firstName, lastName].filter(Boolean).join(" ") || normalizeString(data.fullName || data.nomeCompleto || "")
-  const enrollments = Array.isArray(data.matriculas) ? data.matriculas : []
+  const enrollments = Array.isArray(data.enrollments)
+    ? data.enrollments
+    : (Array.isArray(data.matriculas) ? data.matriculas : [])
 
   return {
     id: doc.id || data.id,

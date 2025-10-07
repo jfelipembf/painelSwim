@@ -37,7 +37,7 @@ const Profile = ({ setBreadcrumbItems }) => {
   const { clients, loading, error, removeEnrollment } = useClients()
   const [activeTab, setActiveTab] = useState("profile")
   const [isEditing, setIsEditing] = useState(false)
-  const [removingScheduleId, setRemovingScheduleId] = useState(null)
+  const [removingEnrollmentId, setRemovingEnrollmentId] = useState(null)
 
   const clienteAtual = useMemo(
     () => clients.find(client => String(client.id) === String(id)),
@@ -140,22 +140,20 @@ const Profile = ({ setBreadcrumbItems }) => {
     if (activeTab !== tab) setActiveTab(tab)
   }
 
-  const handleRemoveEnrollment = (matricula) => {
-    if (!clienteAtual) return
-    const scheduleId = matricula?.scheduleId || matricula?.id
-    if (!scheduleId) {
-      toast.error("Não foi possível identificar a turma para remover a matrícula.")
+  const handleRemoveEnrollment = ({ enrollmentId, scheduleId }) => {
+    if (!enrollmentId) {
+      toast.error("Não foi possível identificar a matrícula para remover.")
       return
     }
 
-    setRemovingScheduleId(scheduleId)
-    removeEnrollment({ clientId: clienteAtual.id, scheduleId })
+    setRemovingEnrollmentId(enrollmentId)
+    removeEnrollment({ enrollmentId })
       .catch((err) => {
         const message = err?.message || "Não foi possível remover a matrícula."
         toast.error(message)
       })
       .finally(() => {
-        setRemovingScheduleId(null)
+        setRemovingEnrollmentId(null)
       })
   }
 
@@ -584,7 +582,7 @@ const Profile = ({ setBreadcrumbItems }) => {
                       clienteId={id}
                       client={clienteAtual}
                       onRemoveEnrollment={handleRemoveEnrollment}
-                      removingScheduleId={removingScheduleId}
+                      removingEnrollmentId={removingEnrollmentId}
                     />
                   </TabPane>
 

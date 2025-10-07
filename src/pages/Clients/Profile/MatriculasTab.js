@@ -9,14 +9,15 @@ import {
   Spinner,
 } from 'reactstrap'
 import { Link } from 'react-router-dom'
+import { useEnrollmentsData } from '../../../modules/enrollments'
 
 const MatriculasTab = ({
   clienteId,
   client = null,
   onRemoveEnrollment = () => {},
-  removingScheduleId = null,
+  removingEnrollmentId = null,
 }) => {
-  const matriculas = client?.enrollments || client?.meta?.matriculas || []
+  const { enrollments: matriculas, loading, error } = useEnrollmentsData({ clientId: clienteId })
 
   const getStatusBadge = (status) => {
     const statusMap = {
@@ -55,21 +56,42 @@ const MatriculasTab = ({
             </tr>
           </thead>
           <tbody>
-            {matriculas.length === 0 ? (
+            {loading ? (
+              <tr>
+                <td colSpan="6" className="text-center py-4">
+                  <Spinner size="sm" className="me-2" /> Carregando matrículas...
+                </td>
+              </tr>
+            ) : error ? (
+              <tr>
+                <td colSpan="6" className="text-center py-4 text-danger">
+                  Não foi possível carregar as matrículas. {error.message || 'Tente novamente.'}
+                </td>
+              </tr>
+            ) : matriculas.length === 0 ? (
               <tr>
                 <td colSpan="6" className="text-center text-muted py-4">
                   Nenhuma matrícula registrada.
                 </td>
               </tr>
             ) : matriculas.map(matricula => {
-              const activityName = matricula.atividade || matricula.activityName || "—"
-              const planLabel = matricula.plano || matricula.plan || "—"
-              const startDate = matricula.dataInicio || matricula.startDate || matricula.startDateTime || null
+              const activityName = matricula.atividade
+                || matricula.activityName
+                || matricula.scheduleSnapshot?.activityName
+                || "—"
+              const planLabel = matricula.plano
+                || matricula.plan
+                || matricula.scheduleSnapshot?.plan
+                || "—"
+              const startDate = matricula.startDate
+                || matricula.dataInicio
+                || matricula.scheduleSnapshot?.startDate
+                || null
               const startDateDisplay = startDate ? new Date(startDate).toLocaleDateString('pt-BR') : '—'
-              const value = matricula.valor ?? matricula.price ?? null
+              const value = matricula.valor ?? matricula.price ?? matricula.scheduleSnapshot?.price ?? null
               const valueDisplay = value !== null && value !== '' ? `R$ ${parseFloat(value).toFixed(2)}` : '—'
               const scheduleIdentifier = matricula.scheduleId || matricula.id
-              const isRemoving = scheduleIdentifier && String(removingScheduleId) === String(scheduleIdentifier)
+              const isRemoving = matricula.id && String(removingEnrollmentId) === String(matricula.id)
 
               return (
               <tr key={scheduleIdentifier || activityName}>
@@ -91,8 +113,8 @@ const MatriculasTab = ({
                     size="sm"
                     color="link"
                     title="Remover matrícula"
-                    onClick={() => onRemoveEnrollment(matricula)}
-                    disabled={!scheduleIdentifier || isRemoving}
+                    onClick={() => onRemoveEnrollment({ enrollmentId: matricula.id, scheduleId: scheduleIdentifier })}
+                    disabled={!matricula.id || isRemoving}
                   >
                     {isRemoving ? (
                       <Spinner size="sm" />
@@ -114,7 +136,7 @@ MatriculasTab.propTypes = {
   clienteId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]).isRequired,
   client: PropTypes.object,
   onRemoveEnrollment: PropTypes.func,
-  removingScheduleId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+  removingEnrollmentId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
 }
 
 export default MatriculasTab

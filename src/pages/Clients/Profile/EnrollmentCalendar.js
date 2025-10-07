@@ -7,6 +7,7 @@ import { toast } from "react-toastify"
 
 import WeeklyCalendar from "../../../components/WeeklyCalendar"
 import { useClients } from "../../../contexts"
+import { useEnrollmentsData } from "../../../modules/enrollments"
 import { setBreadcrumbItems } from "../../../store/actions"
 import { useBreadcrumbs } from "../../../hooks"
 
@@ -16,6 +17,7 @@ const EnrollmentCalendar = ({ setBreadcrumbItems }) => {
   const { id } = useParams()
   const navigate = useNavigate()
   const { clients, loading, error, enrollClient } = useClients()
+  const { enrollments: clientEnrollments } = useEnrollmentsData({ clientId: id })
   const [selectedEvent, setSelectedEvent] = useState(null)
   const [confirming, setConfirming] = useState(false)
 
@@ -33,27 +35,28 @@ const EnrollmentCalendar = ({ setBreadcrumbItems }) => {
     try {
       setConfirming(true)
       const scheduleId = selectedEvent.scheduleId || selectedEvent.id
-      await enrollClient({
-        clientId: id,
-        enrollment: {
-          scheduleId,
-          activityId: selectedEvent.activityId,
-          activityName: selectedEvent.activityName,
-          atividade: selectedEvent.activityName,
-          time: selectedEvent.time || selectedEvent.startTime || "",
-          dayOfWeek: selectedEvent.dayOfWeek ?? null,
-          startTime: selectedEvent.startTime || "",
-          endTime: selectedEvent.endTime || "",
-          dataInicio: selectedEvent.startDate instanceof Date
-            ? selectedEvent.startDate.toISOString()
-            : selectedEvent.startDate || null,
-          startDate: selectedEvent.startDate instanceof Date
-            ? selectedEvent.startDate.toISOString()
-            : selectedEvent.startDate || null,
-          valor: selectedEvent.valor || selectedEvent.price || null,
-          plano: selectedEvent.plano || selectedEvent.plan || "",
-        },
-      })
+    await enrollClient({
+      clientId: id,
+      schedule: {
+        scheduleId,
+        activityId: selectedEvent.activityId,
+        activityName: selectedEvent.activityName,
+        time: selectedEvent.time || selectedEvent.startTime || "",
+        dayOfWeek: selectedEvent.dayOfWeek ?? null,
+        startTime: selectedEvent.startTime || "",
+        endTime: selectedEvent.endTime || "",
+        startDate: selectedEvent.startDate instanceof Date
+          ? selectedEvent.startDate.toISOString()
+          : selectedEvent.startDate || null,
+        price: selectedEvent.price || selectedEvent.valor || null,
+        plan: selectedEvent.plan || selectedEvent.plano || "",
+        teacher: selectedEvent.teacher || "",
+        staffId: selectedEvent.staffId || selectedEvent.teacherId || null,
+        areaId: selectedEvent.areaId || null,
+        areaName: selectedEvent.areaName || selectedEvent.location || "",
+      },
+      existingEnrollments: clientEnrollments,
+    })
       navigate(`/clients/profile/${id}`)
     } catch (error) {
       const message = error?.message || "Não foi possível realizar a matrícula."
@@ -66,11 +69,11 @@ const EnrollmentCalendar = ({ setBreadcrumbItems }) => {
   const selectedName = selectedEvent?.activityName || "Turma"
   const selectedTime = selectedEvent?.time || ""
   const selectedEventId = selectedEvent?.scheduleId || selectedEvent?.id || null
-  const enrolledScheduleIds = useMemo(() => {
-    const list = client?.enrollments || client?.meta?.matriculas || []
-    if (!Array.isArray(list)) return []
-    return list.map((item) => item.scheduleId || item.id).filter(Boolean)
-  }, [client])
+  const enrolledScheduleIds = useMemo(() => (
+    Array.isArray(clientEnrollments)
+      ? clientEnrollments.map((item) => item.scheduleId || item.id).filter(Boolean)
+      : []
+  ), [clientEnrollments])
 
   if (loading) {
     return (

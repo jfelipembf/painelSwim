@@ -588,7 +588,7 @@ const Profile = ({ setBreadcrumbItems }) => {
                   </TabPane>
 
                   <TabPane tabId="avaliacoes">
-                    <AvaliacoesTab clienteId={id} client={clienteAtual} />
+                    <AvaliacoesTab clienteId={id} />
                   </TabPane>
                 </TabContent>
               </div>

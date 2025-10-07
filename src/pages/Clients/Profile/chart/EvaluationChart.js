@@ -1,4 +1,4 @@
-import React from "react"
+import React, { useMemo } from "react"
 import {
   ResponsiveContainer,
   LineChart,
@@ -10,33 +10,55 @@ import {
   Legend,
 } from "recharts"
 
-const EvaluationChart = ({ chartTopico }) => {
-  // Mapa de badges e níveis numéricos (para gráfico)
-  const avaliacaoMeta = {
-    nao_avaliado: { text: "Não Avaliado", color: "secondary", level: 0, tick: "NA" },
-    iniciante: { text: "Iniciante", color: "warning", level: 1, tick: "Ini" },
-    regular: { text: "Regular", color: "info", level: 2, tick: "Reg" },
-    bom: { text: "Bom", color: "primary", level: 3, tick: "Bom" },
-    muito_bom: { text: "Muito Bom", color: "success", level: 4, tick: "MB" },
+const EvaluationChart = ({ chartTopico, levels }) => {
+  const chartLevels = useMemo(() => (Array.isArray(levels) ? levels : []), [levels])
+  const ticksMap = useMemo(() => (
+    chartLevels.reduce((acc, level) => {
+      const score = typeof level.score === "number" ? level.score : null
+      if (score === null) return acc
+      acc[score] = {
+        label: level.label || level.name || String(level.id || score),
+        tick: level.tick || level.shortLabel || level.label || String(level.id || score),
+        score,
+      }
+      return acc
+    }, {})
+  ), [chartLevels])
+
+  const levelsById = useMemo(() => (
+    chartLevels.reduce((acc, level) => {
+      const key = level.id || level.value
+      if (!key) return acc
+      acc[String(key)] = level
+      return acc
+    }, {})
+  ), [chartLevels])
+
+  const buildChartData = (topic) => {
+    if (!topic || !Array.isArray(topic.history)) return []
+    const sorted = [...topic.history].sort((a, b) => {
+      if (!a?.evaluatedAt) return -1
+      if (!b?.evaluatedAt) return 1
+      return new Date(a.evaluatedAt) - new Date(b.evaluatedAt)
+    })
+    return sorted.map((entry) => {
+      const score = typeof entry.levelScore === "number"
+        ? entry.levelScore
+        : (levelsById[String(entry.levelId)]?.score ?? null)
+      const dateLabel = entry.evaluatedAt
+        ? new Date(entry.evaluatedAt).toLocaleDateString("pt-BR")
+        : "Sem data"
+      return {
+        date: dateLabel,
+        score,
+        label: entry.levelLabel || ticksMap[score]?.label || "",
+      }
+    })
   }
 
-  // Dados para o gráfico de um tópico
-  const buildChartData = (topico) => {
-    if (!topico) return []
-    // Ordena o histórico por data antes de montar
-    const hist = [...topico.historicoAvaliacoes].sort(
-      (a, b) => new Date(a.data) - new Date(b.data)
-    )
-    return hist.map((h) => ({
-      data: new Date(h.data).toLocaleDateString("pt-BR"),
-      nivel: (avaliacaoMeta[h.avaliacao]?.level ?? 0),
-      label: (avaliacaoMeta[h.avaliacao]?.text ?? "N/A"),
-    }))
-  }
-
-  const yTickFormatter = (v) => {
-    const entry = Object.values(avaliacaoMeta).find((m) => m.level === v)
-    return entry ? entry.tick : v
+  const yTickFormatter = (value) => {
+    const entry = ticksMap[value]
+    return entry ? entry.tick : value
   }
 
   if (!chartTopico) {
@@ -45,6 +67,7 @@ const EvaluationChart = ({ chartTopico }) => {
 
   return (
     <div>
+      <h6 className="mb-3">{chartTopico.topicName || "Histórico"}</h6>
       {/* Mostrar detalhes da avaliação se existir */}
       {chartTopico.avaliacaoCompleta && (
         <div className="mb-4">
@@ -106,19 +129,18 @@ const EvaluationChart = ({ chartTopico }) => {
         <ResponsiveContainer>
           <LineChart data={buildChartData(chartTopico)} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" />
-            <XAxis dataKey="data" />
-            <YAxis domain={[0, 4]} ticks={[0, 1, 2, 3, 4]} tickFormatter={yTickFormatter} />
-            <Tooltip
-              formatter={(value, name, props) => {
-                if (name === "nivel") {
-                  const entry = Object.values(avaliacaoMeta).find((m) => m.level === value)
-                  return [entry ? entry.text : value, "Nível"]
-                }
-                return [value, name]
-              }}
+            <XAxis dataKey="date" />
+            <YAxis
+              domain={[0, 4]}
+              ticks={[0, 1, 2, 3, 4]}
+              tickFormatter={yTickFormatter}
             />
+            <Tooltip formatter={(value) => {
+              const entry = ticksMap[value]
+              return [entry ? entry.label : value, "Nível"]
+            }} />
             <Legend />
-            <Line type="monotone" dataKey="nivel" name="Nível" dot />
+            <Line type="monotone" dataKey="score" name="Nível" dot />
           </LineChart>
         </ResponsiveContainer>
         <div className="mt-2 text-muted small">

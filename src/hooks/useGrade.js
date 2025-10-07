@@ -133,6 +133,7 @@ export const useGrade = ({ initialDate, initialFilter = "todos", events, onEvent
     const topicInfo = topicId
       ? {
         id: topicId,
+        key: topicKey,
         name: topic?.name || topic?.label || "",
       }
       : null
@@ -201,31 +202,41 @@ export const useGrade = ({ initialDate, initialFilter = "todos", events, onEvent
       evaluationsPayload.push({
         academyId: enrollment?.academyId || event?.academyId || academyId || null,
         activityId: event?.activityId || enrollment?.scheduleSnapshot?.activityId || null,
+        activityName: event?.activityName || event?.activitySnapshot?.name || "",
         scheduleId,
         enrollmentId,
         clientId,
         objectiveId,
-        objectiveName: objectiveInfo.name,
+        objective: {
+          id: objectiveInfo.id,
+          name: objectiveInfo.name,
+        },
         topicId: topicId || null,
         topicKey,
-        topicName: topicInfo?.name || "",
+        topic: topicInfo
+          ? {
+            id: topicInfo.id,
+            key: topicInfo.key,
+            name: topicInfo.name,
+          }
+          : null,
         levelId,
         levelLabel,
         levelScore,
+        level: {
+          id: levelId,
+          label: levelLabel,
+          score: levelScore,
+        },
         evaluatedAt: now,
         evaluatorId: evaluatorSnapshot?.id || null,
         evaluatorName: evaluatorSnapshot?.name || "",
       })
 
-      const shouldUpdateSnapshot = previous?.levelId !== levelId
-        || previousEvaluatedIso !== evaluatedAtIso
-
-      if (shouldUpdateSnapshot) {
-        enrollmentUpdates.push({
-          id: enrollmentId,
-          data: { lastEvaluations: nextLastEvaluations },
-        })
-      }
+      enrollmentUpdates.push({
+        id: enrollmentId,
+        data: { lastEvaluations: nextLastEvaluations },
+      })
     })
 
     if (evaluationsPayload.length === 0) {

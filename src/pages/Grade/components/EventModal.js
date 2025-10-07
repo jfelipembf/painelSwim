@@ -448,11 +448,12 @@ const GradeEventModal = ({
                   </Input>
                 </FormGroup>
               </Col>
-              <Col md={3} className="d-grid">
+              <Col md={3} className="d-flex align-items-end">
                 <Button
                   color={nextStep ? "primary" : "secondary"}
                   onClick={handleNextStep}
                   disabled={!nextStep}
+                  className="w-100"
                 >
                   {nextStep ? "Próximo tópico" : "Sem próximos tópicos"}
                 </Button>

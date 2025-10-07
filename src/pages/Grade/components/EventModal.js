@@ -414,7 +414,7 @@ const GradeEventModal = ({
               </Col>
             </Row>
 
-            <Row className="g-3 mb-3 align-items-end">
+            <Row className="g-3 mb-3 align-items-center">
               <Col md={5}>
                 <FormGroup>
                   <Label htmlFor="eventObjective">Objetivo</Label>
@@ -448,7 +448,7 @@ const GradeEventModal = ({
                   </Input>
                 </FormGroup>
               </Col>
-              <Col md={3} className="d-flex align-items-end">
+              <Col md={3} className="d-flex align-items-center justify-content-end">
                 <Button
                   color={nextStep ? "primary" : "secondary"}
                   onClick={handleNextStep}

@@ -151,10 +151,6 @@ const GradeEventModal = ({
 
   const currentTopicKey = useMemo(() => (selectedTopic ? selectedTopic : "__default__"), [selectedTopic])
   const totalObjectives = objectives.length
-  const activeObjectiveIndex = useMemo(
-    () => objectives.findIndex((objective) => objective.id === selectedObjective),
-    [objectives, selectedObjective]
-  )
   const activeObjectiveNumber = activeObjectiveIndex >= 0 ? activeObjectiveIndex + 1 : 0
 
   useEffect(() => {
@@ -249,6 +245,9 @@ const GradeEventModal = ({
     () => objectives.findIndex((objective) => objective.id === selectedObjective),
     [objectives, selectedObjective]
   )
+
+  const totalObjectives = objectives.length
+  const activeObjectiveNumber = activeObjectiveIndex >= 0 ? activeObjectiveIndex + 1 : 0
 
   const activeTopicIndex = useMemo(
     () => topicsForObjective.findIndex((topic) => topic.id === selectedTopic),

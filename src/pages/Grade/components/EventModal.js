@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react"
+import React, { useCallback, useEffect, useMemo, useState } from "react"
 import PropTypes from "prop-types"
 import {
   Modal,
@@ -14,28 +14,28 @@ import {
   FormGroup,
   Label,
 } from "reactstrap"
+import { toast } from "react-toastify"
 
 import { useActivities } from "../../../contexts"
 import { DEFAULT_EVALUATION_LEVELS } from "../../../constants/evaluationLevels"
 
-// Helpers ---------------------------------------------------------------
-const toStr = v => (v === undefined || v === null ? "" : String(v))
+const toStr = (value) => (value === undefined || value === null ? "" : String(value))
 
 const normalizeObjectives = (rawList) => {
   const list = Array.isArray(rawList) ? rawList : []
   return list
     .filter(Boolean)
-    .map((obj) => {
+    .map((objective) => {
       const objectiveId = toStr(
-        obj.id
-        ?? obj.uid
-        ?? obj.key
-        ?? obj.slug
-        ?? obj.identifier
-        ?? obj.name
+        objective.id
+        ?? objective.uid
+        ?? objective.key
+        ?? objective.slug
+        ?? objective.identifier
+        ?? objective.name
       )
 
-      const topics = (obj.topics || obj.activityTopics || [])
+      const topics = (objective.topics || objective.activityTopics || [])
         .filter(Boolean)
         .map((topic) => ({
           id: toStr(
@@ -51,7 +51,7 @@ const normalizeObjectives = (rawList) => {
 
       return {
         id: objectiveId,
-        name: obj.name || obj.title || "Objetivo",
+        name: objective.name || objective.title || "Objetivo",
         topics,
       }
     })
@@ -63,22 +63,15 @@ const mergeObjectiveBuckets = (...buckets) => {
   buckets.forEach((bucket) => {
     bucket.forEach((objective) => {
       if (!objective?.id) return
-
       const existing = objectiveMap.get(objective.id)
       if (!existing) {
-        objectiveMap.set(objective.id, {
-          ...objective,
-          topics: [...objective.topics],
-        })
+        objectiveMap.set(objective.id, { ...objective, topics: [...objective.topics] })
         return
       }
-
       const topicMap = new Map(existing.topics.map((topic) => [topic.id, topic]))
       objective.topics.forEach((topic) => {
-        if (!topic?.id) return
-        if (!topicMap.has(topic.id)) {
-          topicMap.set(topic.id, topic)
-        }
+        if (!topic?.id || topicMap.has(topic.id)) return
+        topicMap.set(topic.id, topic)
       })
       existing.topics = Array.from(topicMap.values())
     })
@@ -87,26 +80,19 @@ const mergeObjectiveBuckets = (...buckets) => {
   return Array.from(objectiveMap.values())
 }
 
-// Dados mock de níveis de avaliação (sem conexão com banco)
 const GradeEventModal = ({
   isOpen,
   toggle,
   event = null,
-  onSave = undefined,
+  onSave,
   isSaving = false,
 }) => {
   const { activities } = useActivities()
-  // Removido: const { academyId } = useAcademyContext()
-  // Removido: const { levels, loading: levelsLoading } = useLevels({ autoFetch: true })
 
-  // Usar níveis padrão em vez de buscar do banco
   const dynamicEvaluationLevels = DEFAULT_EVALUATION_LEVELS
   const levelsLoading = false
+  const defaultLevelId = "level-na"
 
-  // Get default level for fallback
-  const defaultLevelId = "level-na" // "Não avaliado" como padrão
-
-  // Derive accent / color (activity color has priority)
   const activityId = useMemo(() => (
     event?.activityId
     || event?.activitySnapshot?.id
@@ -128,56 +114,49 @@ const GradeEventModal = ({
   const accentColor = activityColor || event?.accentColor || null
   const accentVariant = event?.accent || "primary"
   const accentClass = `bg-${accentVariant}`
-  // Usar accentColor se disponível, senão usar cores padrão baseadas no variant
   const accentStyle = accentColor
-    ? {
-      background: `linear-gradient(135deg, ${accentColor} 0%, ${accentColor}CC 100%)`,
-    }
+    ? { background: `linear-gradient(135deg, ${accentColor} 0%, ${accentColor}CC 100%)` }
     : {}
 
-  // Normalize objectives from either `event.objectives` or `event.activityObjectives`
   const objectives = useMemo(() => {
     const fromEvent = normalizeObjectives(event?.objectives ?? event?.activityObjectives ?? [])
     const fromSnapshot = normalizeObjectives(event?.activitySnapshot?.objectives ?? event?.scheduleSnapshot?.activityObjectives ?? [])
     const fromContext = normalizeObjectives(activityFromContext?.objectives ?? [])
-
     return mergeObjectiveBuckets(fromEvent, fromSnapshot, fromContext)
   }, [activityFromContext, event])
 
-  // Normalize students shape
   const students = useMemo(
-    () =>
-      (event?.students || []).map((student, idx) => ({
-        id:
-          toStr(student.id || student.studentId || student.enrollmentId || idx),
-        enrollmentId: toStr(student.enrollmentId || student.enrollment?.id || student.id || idx),
-        name: student.name || student.studentName || student.fullName || "Aluno",
-        stage: student.stage || student.level || "",
-        avatar: student.avatar || student.photoUrl || "",
-        lastEvaluations: student.lastEvaluations || {},
-        enrollment: student.enrollment || null,
-      })),
+    () => (event?.students || []).map((student, idx) => ({
+      id: toStr(student.id || student.studentId || student.enrollmentId || idx),
+      enrollmentId: toStr(student.enrollmentId || student.enrollment?.id || student.id || idx),
+      name: student.name || student.studentName || student.fullName || "Aluno",
+      stage: student.stage || student.level || "",
+      avatar: student.avatar || student.photoUrl || "",
+      lastEvaluations: student.lastEvaluations || {},
+      enrollment: student.enrollment || null,
+    })),
     [event]
   )
 
-  // Times and capacity
   const capacityLabel = useMemo(() => {
     const c = event?.capacity
     if (!c || typeof c.filled !== "number" || typeof c.total !== "number") return null
     return `${c.filled}/${c.total}`
   }, [event])
 
-  // UI selections
   const [selectedObjective, setSelectedObjective] = useState("")
   const [selectedTopic, setSelectedTopic] = useState("")
   const [evaluations, setEvaluations] = useState({})
+  const [draftEvaluations, setDraftEvaluations] = useState({})
 
-  // Initialize selections when event or objectives change
+  const currentTopicKey = useMemo(() => (selectedTopic ? selectedTopic : "__default__"), [selectedTopic])
+
   useEffect(() => {
     if (!event || objectives.length === 0) {
       setSelectedObjective("")
       setSelectedTopic("")
       setEvaluations({})
+      setDraftEvaluations({})
       return
     }
 
@@ -187,42 +166,68 @@ const GradeEventModal = ({
     setSelectedObjective(defaultObjectiveId)
     setSelectedTopic(defaultTopicId)
     setEvaluations({})
+    setDraftEvaluations({})
   }, [event, objectives])
 
-  // Reset evaluations based on selected objective/topic and lastEvaluations
   useEffect(() => {
     if (!selectedObjective) return
+    const topicKey = currentTopicKey
+    const stored = draftEvaluations[selectedObjective]?.[topicKey]
+    if (stored) {
+      setEvaluations({ ...stored })
+      return
+    }
 
-    const topicKey = selectedTopic || "__default__"
     const mapped = {}
-
     students.forEach((student) => {
       if (!student?.id) return
-      // Support structures like lastEvaluations[objectiveId][topicId]
-      const last =
-        student.lastEvaluations?.[selectedObjective]?.[topicKey] ||
-        student.lastEvaluations?.[selectedObjective]?.__default__
+      const last = student.lastEvaluations?.[selectedObjective]?.[topicKey]
+        || student.lastEvaluations?.[selectedObjective]?.__default__
       mapped[student.id] = last?.levelId || defaultLevelId
     })
 
     setEvaluations(mapped)
-  }, [selectedObjective, selectedTopic, students, defaultLevelId])
+    setDraftEvaluations((prev) => {
+      const objectiveDraft = prev[selectedObjective] || {}
+      if (objectiveDraft[topicKey]) return prev
+      return {
+        ...prev,
+        [selectedObjective]: {
+          ...objectiveDraft,
+          [topicKey]: mapped,
+        },
+      }
+    })
+  }, [currentTopicKey, selectedObjective, students, defaultLevelId, draftEvaluations])
 
   const handleObjectiveChange = (value) => {
-    setSelectedObjective(toStr(value))
-    const firstTopic = objectives.find((o) => o.id === toStr(value))?.topics?.[0]
+    const newObjectiveId = toStr(value)
+    setSelectedObjective(newObjectiveId)
+    const firstTopic = objectives.find((objective) => objective.id === newObjectiveId)?.topics?.[0]
     setSelectedTopic(firstTopic ? firstTopic.id : "")
   }
 
   const handleTopicChange = (value) => setSelectedTopic(toStr(value))
 
   const handleEvaluationChange = (studentId, value) => {
-    setEvaluations((prev) => ({ ...prev, [studentId]: toStr(value) }))
+    if (!selectedObjective) return
+    const topicKey = currentTopicKey
+    setEvaluations((prev) => {
+      const next = { ...prev, [studentId]: toStr(value) }
+      setDraftEvaluations((draft) => ({
+        ...draft,
+        [selectedObjective]: {
+          ...(draft[selectedObjective] || {}),
+          [topicKey]: next,
+        },
+      }))
+      return next
+    })
   }
 
-  const topicsForObjective = useMemo(() => {
-    return objectives.find((o) => o.id === selectedObjective)?.topics || []
-  }, [objectives, selectedObjective])
+  const topicsForObjective = useMemo(() => (
+    objectives.find((objective) => objective.id === selectedObjective)?.topics || []
+  ), [objectives, selectedObjective])
 
   const selectedObjectiveData = useMemo(
     () => objectives.find((objective) => objective.id === selectedObjective) || null,
@@ -234,24 +239,109 @@ const GradeEventModal = ({
     [topicsForObjective, selectedTopic]
   )
 
-  const handleSaveClick = () => {
-    if (typeof onSave === "function") {
-      onSave({
-        objectiveId: selectedObjective,
-        topicId: selectedTopic,
-        objective: selectedObjectiveData,
-        topic: selectedTopicData,
-        levels: dynamicEvaluationLevels,
-        evaluations,
-        students,
-        event,
-      })
-    } else {
-      toggle()
+  const activeObjectiveIndex = useMemo(
+    () => objectives.findIndex((objective) => objective.id === selectedObjective),
+    [objectives, selectedObjective]
+  )
+
+  const nextStep = useMemo(() => {
+    if (activeObjectiveIndex === -1 || objectives.length === 0) return null
+    const currentObjective = objectives[activeObjectiveIndex]
+    const currentTopics = currentObjective?.topics || []
+    const currentTopicIndex = currentTopics.findIndex((topic) => topic.id === selectedTopic)
+
+    if (currentTopics.length > 0 && currentTopicIndex >= 0 && currentTopicIndex < currentTopics.length - 1) {
+      const nextTopic = currentTopics[currentTopicIndex + 1]
+      return {
+        objectiveId: currentObjective.id,
+        topicId: nextTopic.id,
+      }
     }
+
+    for (let i = activeObjectiveIndex + 1; i < objectives.length; i += 1) {
+      const candidate = objectives[i]
+      if (!candidate) continue
+      const firstTopic = candidate.topics?.[0]
+      if (firstTopic) {
+        return {
+          objectiveId: candidate.id,
+          topicId: firstTopic.id,
+        }
+      }
+      // Objetivo sem tópicos explícitos
+      if (!candidate.topics || candidate.topics.length === 0) {
+        return {
+          objectiveId: candidate.id,
+          topicId: "",
+        }
+      }
+    }
+
+    return null
+  }, [activeObjectiveIndex, objectives, selectedTopic])
+
+  const handleNextStep = useCallback(() => {
+    if (!selectedObjective) return
+    if (!nextStep) {
+      toast.info("Não há mais tópicos para avaliar. Clique em Salvar para concluir.")
+      return
+    }
+    setSelectedObjective(nextStep.objectiveId)
+    setSelectedTopic(nextStep.topicId || "")
+  }, [nextStep, selectedObjective])
+
+  const buildEntriesFromDraft = useCallback((draft) => {
+    const entries = []
+    Object.entries(draft || {}).forEach(([objectiveId, topicsMap]) => {
+      Object.entries(topicsMap || {}).forEach(([topicKey, studentMap]) => {
+        if (!studentMap || typeof studentMap !== "object") return
+        const objective = objectives.find((item) => item.id === objectiveId) || null
+        const topic = objective?.topics?.find((item) => item.id === topicKey) || null
+        entries.push({
+          objectiveId,
+          topicKey,
+          topicId: topic?.id || (topicKey !== "__default__" ? topicKey : null),
+          objective: objective ? { id: objective.id, name: objective.name } : null,
+          topic: topic ? { id: topic.id, key: topic.id, name: topic.name } : null,
+          evaluations: studentMap,
+        })
+      })
+    })
+    return entries
+  }, [objectives])
+
+  const handleSaveClick = () => {
+    if (typeof onSave !== "function") {
+      toggle()
+      return
+    }
+
+    const mergedDraft = selectedObjective
+      ? {
+        ...draftEvaluations,
+        [selectedObjective]: {
+          ...(draftEvaluations[selectedObjective] || {}),
+          [currentTopicKey]: { ...evaluations },
+        },
+      }
+      : draftEvaluations
+
+    setDraftEvaluations(mergedDraft)
+
+    const entries = buildEntriesFromDraft(mergedDraft)
+    if (!entries.length) {
+      toast.info("Nenhuma avaliação para salvar.")
+      return
+    }
+
+    onSave({
+      entries,
+      levels: dynamicEvaluationLevels,
+      students,
+      event,
+    })
   }
 
-  // Titles — show activity name only once
   const displayTitle = useMemo(() => {
     const activityName = (event?.activityName
       || event?.activitySnapshot?.name
@@ -267,9 +357,7 @@ const GradeEventModal = ({
         <div className="grade-event-modal__head">
           <div className={`grade-event-modal__accent ${accentClass}`} style={accentStyle} />
           <div className="grade-event-modal__head-content">
-            <h4 className="grade-event-modal__title mb-1">
-              {displayTitle}
-            </h4>
+            <h4 className="grade-event-modal__title mb-1">{displayTitle}</h4>
             <div className="grade-event-modal__meta">
               {event?.time && (
                 <span className="meta-item">
@@ -290,7 +378,6 @@ const GradeEventModal = ({
       <ModalBody>
         {event && (
           <>
-            {/* Informações da aula */}
             <Row className="g-3 mb-4">
               <Col md={6}>
                 <div className="mb-3">
@@ -313,16 +400,13 @@ const GradeEventModal = ({
               <Col md={6}>
                 <div className="mb-3">
                   <Label className="form-label fw-semibold">Capacidade</Label>
-                  <p className="mb-0">
-                    {capacityLabel || "Não informado"}
-                  </p>
+                  <p className="mb-0">{capacityLabel || "Não informado"}</p>
                 </div>
               </Col>
             </Row>
 
-            {/* Seletor de objetivos e tópicos */}
             <Row className="g-3 mb-4 align-items-end">
-              <Col md={6}>
+              <Col md={5}>
                 <FormGroup>
                   <Label htmlFor="eventObjective">Objetivo</Label>
                   <Input
@@ -331,18 +415,14 @@ const GradeEventModal = ({
                     value={selectedObjective}
                     onChange={(ev) => handleObjectiveChange(ev.target.value)}
                   >
-                    {objectives.length === 0 && (
-                      <option value="">Sem objetivos cadastrados</option>
-                    )}
+                    {objectives.length === 0 && <option value="">Sem objetivos cadastrados</option>}
                     {objectives.map((objective) => (
-                      <option key={objective.id} value={objective.id}>
-                        {objective.name}
-                      </option>
+                      <option key={objective.id} value={objective.id}>{objective.name}</option>
                     ))}
                   </Input>
                 </FormGroup>
               </Col>
-              <Col md={6}>
+              <Col md={4}>
                 <FormGroup>
                   <Label htmlFor="eventTopic">Tópico</Label>
                   <Input
@@ -352,16 +432,21 @@ const GradeEventModal = ({
                     onChange={(ev) => handleTopicChange(ev.target.value)}
                     disabled={!topicsForObjective.length}
                   >
-                    {topicsForObjective.length === 0 && (
-                      <option value="">Sem tópicos disponíveis</option>
-                    )}
+                    {topicsForObjective.length === 0 && <option value="">Sem tópicos disponíveis</option>}
                     {topicsForObjective.map((topic) => (
-                      <option key={topic.id} value={topic.id}>
-                        {topic.name}
-                      </option>
+                      <option key={topic.id} value={topic.id}>{topic.name}</option>
                     ))}
                   </Input>
                 </FormGroup>
+              </Col>
+              <Col md={3} className="d-grid">
+                <Button
+                  color="secondary"
+                  onClick={handleNextStep}
+                  disabled={!nextStep}
+                >
+                  {nextStep ? "Próximo tópico" : "Sem próximos tópicos"}
+                </Button>
               </Col>
             </Row>
 
@@ -373,55 +458,50 @@ const GradeEventModal = ({
                 </tr>
               </thead>
               <tbody>
-                {students.length === 0 && (
+                {students.length === 0 ? (
                   <tr>
                     <td colSpan={2} className="text-center text-muted py-4">
                       Nenhum aluno matriculado nesta turma.
                     </td>
                   </tr>
+                ) : (
+                  students.map((student) => (
+                    <tr key={student.id}>
+                      <td>
+                        <div className="d-flex align-items-center gap-3">
+                          <div className="grade-event-modal__student-avatar">
+                            {student.avatar ? (
+                              <img src={student.avatar} alt={student.name || "Aluno"} />
+                            ) : (
+                              <img
+                                src={`https://ui-avatars.com/api/?name=${encodeURIComponent(student.name || "Aluno")}&background=random&color=fff&size=42`}
+                                alt={student.name || "Aluno"}
+                              />
+                            )}
+                          </div>
+                          <div className="d-flex flex-column">
+                            <span className="fw-semibold">{student.name || "Aluno"}</span>
+                            {student.stage && <small className="text-muted">{student.stage}</small>}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="text-end" style={{ minWidth: "200px" }}>
+                        <Input
+                          type="select"
+                          value={evaluations[student.id] || defaultLevelId}
+                          onChange={(ev) => handleEvaluationChange(student.id, ev.target.value)}
+                          disabled={levelsLoading || dynamicEvaluationLevels.length === 0}
+                        >
+                          {dynamicEvaluationLevels.map((level) => (
+                            <option key={level.value || level.id} value={level.value || level.id}>
+                              {level.label}
+                            </option>
+                          ))}
+                        </Input>
+                      </td>
+                    </tr>
+                  ))
                 )}
-                {students.map((student) => (
-                  <tr key={student.id}>
-                    <td>
-                      <div className="d-flex align-items-center gap-3">
-                        <div className="grade-event-modal__student-avatar">
-                          {student.avatar ? (
-                            <img src={student.avatar} alt={student.name || student.fullName || "Aluno"} />
-                          ) : (
-                            <img
-                              src={`https://ui-avatars.com/api/?name=${encodeURIComponent(student.name || student.fullName || "Aluno")}&background=random&color=fff&size=42`}
-                              alt={student.name || student.fullName || "Aluno"}
-                              onError={(e) => {
-                                const fallbackInitial = (student.name || student.fullName || "A").charAt(0)
-                                e.target.src = `https://ui-avatars.com/api/?name=${fallbackInitial}&background=6c757d&color=fff&size=42`
-                              }}
-                            />
-                          )}
-                        </div>
-                        <div className="d-flex flex-column">
-                          <span className="fw-semibold">{student.name || student.fullName || "Aluno"}</span>
-                          {student.stage && (
-                            <small className="text-muted">{student.stage}</small>
-                          )}
-                        </div>
-                      </div>
-                    </td>
-                    <td className="text-end" style={{ minWidth: "200px" }}>
-                      <Input
-                        type="select"
-                        value={evaluations[student.id] || defaultLevelId}
-                        onChange={(ev) => handleEvaluationChange(student.id, ev.target.value)}
-                        disabled={levelsLoading || dynamicEvaluationLevels.length === 0}
-                      >
-                        {dynamicEvaluationLevels.map((level) => (
-                          <option key={level.value} value={level.value}>
-                            {level.label}
-                          </option>
-                        ))}
-                      </Input>
-                    </td>
-                  </tr>
-                ))}
               </tbody>
             </Table>
           </>
@@ -447,46 +527,7 @@ const GradeEventModal = ({
 GradeEventModal.propTypes = {
   isOpen: PropTypes.bool.isRequired,
   toggle: PropTypes.func.isRequired,
-  event: PropTypes.shape({
-    id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
-    title: PropTypes.string,
-    activityName: PropTypes.string,
-    time: PropTypes.string,
-    teacher: PropTypes.string,
-    areaName: PropTypes.string,
-    accent: PropTypes.string,
-    accentColor: PropTypes.string,
-    activityColor: PropTypes.string,
-    capacity: PropTypes.shape({ filled: PropTypes.number, total: PropTypes.number }),
-    objectives: PropTypes.arrayOf(
-      PropTypes.shape({
-        id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]).isRequired,
-        name: PropTypes.string.isRequired,
-        topics: PropTypes.arrayOf(
-          PropTypes.shape({
-            id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]).isRequired,
-            name: PropTypes.string.isRequired,
-          })
-        ),
-      })
-    ),
-    activityObjectives: PropTypes.array,
-    students: PropTypes.arrayOf(
-      PropTypes.shape({
-        id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
-        studentId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
-        enrollmentId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
-        name: PropTypes.string,
-        studentName: PropTypes.string,
-        fullName: PropTypes.string,
-        stage: PropTypes.string,
-        level: PropTypes.string,
-        avatar: PropTypes.string,
-        photoUrl: PropTypes.string,
-        lastEvaluations: PropTypes.object,
-      })
-    ),
-  }),
+  event: PropTypes.object,
   onSave: PropTypes.func,
   isSaving: PropTypes.bool,
 }

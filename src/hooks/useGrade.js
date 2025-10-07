@@ -102,8 +102,10 @@ export const useGrade = ({ initialDate, initialFilter = "todos", events, onEvent
   const getWeekRangeText = () => formatWeekRange(weekDates, formatDate)
 
   const handleSaveEvaluations = useCallback(async ({
+    entries,
     objectiveId,
     topicId,
+    topicKey,
     objective,
     topic,
     levels,
@@ -111,8 +113,8 @@ export const useGrade = ({ initialDate, initialFilter = "todos", events, onEvent
     students,
     event,
   }) => {
-    if (!objectiveId) {
-      toast.error("Selecione um objetivo para registrar as avaliações.")
+    if (!Array.isArray(students) || students.length === 0) {
+      toast.info("Nenhum aluno para avaliar.")
       return
     }
 
@@ -122,29 +124,29 @@ export const useGrade = ({ initialDate, initialFilter = "todos", events, onEvent
       return
     }
 
-    const topicKey = topicId || "__default__"
-    const objectiveInfo = objectiveId
+    const fallbackEntry = objectiveId
       ? {
-        id: objectiveId,
-        name: objective?.name || objective?.label || "",
-      }
-      : { id: null, name: "" }
-
-    const topicInfo = topicId
-      ? {
-        id: topicId,
-        key: topicKey,
-        name: topic?.name || topic?.label || "",
+        objectiveId,
+        topicId,
+        topicKey,
+        objective,
+        topic,
+        evaluations,
       }
       : null
 
-    const evaluationLevels = Array.isArray(levels) && levels.length > 0
-      ? levels
-      : DEFAULT_EVALUATION_LEVELS
+    const evaluationEntries = Array.isArray(entries) && entries.length
+      ? entries
+      : (fallbackEntry ? [fallbackEntry] : [])
 
+    if (!evaluationEntries.length) {
+      toast.info("Nenhuma avaliação selecionada para salvar.")
+      return
+    }
+
+    const evaluationLevels = Array.isArray(levels) && levels.length ? levels : DEFAULT_EVALUATION_LEVELS
     const levelsById = buildEvaluationLevelsMap(evaluationLevels)
 
-    const resolveLevelMeta = (value) => levelsById[String(value)] || { label: "", score: null }
     const now = new Date()
     const evaluatedAtIso = now.toISOString()
 
@@ -156,90 +158,112 @@ export const useGrade = ({ initialDate, initialFilter = "todos", events, onEvent
       : null
 
     const evaluationsPayload = []
-    const enrollmentUpdates = []
+    const enrollmentUpdates = new Map()
 
-    students.forEach((student) => {
-      const levelId = evaluations?.[student.id]
-      if (!levelId) return
+    evaluationEntries.forEach((entry) => {
+      const entryObjectiveId = String(entry.objectiveId || entry.objective?.id || "")
+      if (!entryObjectiveId) return
 
-      const enrollment = student.enrollment
-      const enrollmentId = enrollment?.id || student.enrollmentId
-      if (!enrollmentId) return
+      const entryEvaluations = entry.evaluations || {}
+      const entryTopicKey = entry.topicKey || entry.topicId || entry.topic?.key || "__default__"
+      const entryTopicId = entry.topicId || entry.topic?.id || (entryTopicKey !== "__default__" ? entryTopicKey : null)
 
-      const clientId = enrollment?.clientId || student.clientId
-
-      const currentObjectiveEvaluations = enrollment?.lastEvaluations?.[objectiveId] || {}
-      const previous = currentObjectiveEvaluations?.[topicKey] || {}
-      const previousEvaluatedIso = toIsoString(previous?.evaluatedAt)
-
-      const { label: levelLabel, score: levelScore } = resolveLevelMeta(levelId)
-
-      const topicRecord = {
-        topicId: topicInfo?.id || topicId || null,
-        topicName: topicInfo?.name || "",
-        levelId,
-        levelLabel,
-        levelScore,
-        evaluatedAt: evaluatedAtIso,
-        evaluatedBy: evaluatorSnapshot?.id || null,
-        evaluatorName: evaluatorSnapshot?.name || "",
+      const objectiveInfo = {
+        id: entryObjectiveId,
+        name: entry.objective?.name || "",
       }
 
-      const nextObjectiveEvaluations = {
-        ...currentObjectiveEvaluations,
-        __meta: {
+      const topicInfo = entry.topic
+        ? {
+          id: entry.topic.id || entryTopicId,
+          key: entry.topic.key || entryTopicKey,
+          name: entry.topic.name || "",
+        }
+        : {
+          id: entryTopicId,
+          key: entryTopicKey,
+          name: entry.topic?.name || entry.topicName || "",
+        }
+
+      students.forEach((student) => {
+        if (!student?.id) return
+
+        const levelIdRaw = entryEvaluations[student.id] ?? entryEvaluations[student.enrollmentId]
+        const levelId = levelIdRaw ? String(levelIdRaw) : ""
+        if (!levelId) return
+
+        const enrollment = student.enrollment
+        const enrollmentId = enrollment?.id || student.enrollmentId
+        if (!enrollmentId) return
+
+        const clientId = enrollment?.clientId || student.clientId || student.id
+
+        const levelMeta = levelsById[levelId] || {}
+        const levelLabel = levelMeta.label || ""
+        const levelScore = typeof levelMeta.score === "number" ? levelMeta.score : null
+
+        const topicRecord = {
+          topicId: topicInfo.id || entryTopicId || entryTopicKey,
+          topicKey: topicInfo.key || entryTopicKey,
+          topicName: topicInfo.name || "",
+          levelId,
+          levelLabel,
+          levelScore,
+          evaluatedAt: evaluatedAtIso,
+          evaluatedBy: evaluatorSnapshot?.id || null,
+          evaluatorName: evaluatorSnapshot?.name || "",
+        }
+
+        const baseLastEvaluations = enrollmentUpdates.get(enrollmentId)
+          || (enrollment?.lastEvaluations ? { ...enrollment.lastEvaluations } : {})
+        const baseObjectiveEvaluations = baseLastEvaluations[objectiveInfo.id]
+          ? { ...baseLastEvaluations[objectiveInfo.id] }
+          : {}
+
+        const nextObjectiveEvaluations = {
+          ...baseObjectiveEvaluations,
+          __meta: {
+            objectiveId: objectiveInfo.id,
+            objectiveName: objectiveInfo.name,
+          },
+          [entryTopicKey]: topicRecord,
+        }
+
+        const nextLastEvaluations = {
+          ...baseLastEvaluations,
+          [objectiveInfo.id]: nextObjectiveEvaluations,
+        }
+
+        enrollmentUpdates.set(enrollmentId, nextLastEvaluations)
+
+        evaluationsPayload.push({
+          academyId: enrollment?.academyId || event?.academyId || academyId || null,
+          activityId: event?.activityId || enrollment?.scheduleSnapshot?.activityId || null,
+          activityName: event?.activityName || event?.activitySnapshot?.name || "",
+          scheduleId,
+          enrollmentId,
+          clientId,
           objectiveId: objectiveInfo.id,
-          objectiveName: objectiveInfo.name,
-        },
-        [topicKey]: topicRecord,
-      }
-
-      const nextLastEvaluations = {
-        ...(enrollment?.lastEvaluations || {}),
-        [objectiveId]: nextObjectiveEvaluations,
-      }
-
-      evaluationsPayload.push({
-        academyId: enrollment?.academyId || event?.academyId || academyId || null,
-        activityId: event?.activityId || enrollment?.scheduleSnapshot?.activityId || null,
-        activityName: event?.activityName || event?.activitySnapshot?.name || "",
-        scheduleId,
-        enrollmentId,
-        clientId,
-        objectiveId,
-        objective: {
-          id: objectiveInfo.id,
-          name: objectiveInfo.name,
-        },
-        topicId: topicId || null,
-        topicKey,
-        topic: topicInfo
-          ? {
-            id: topicInfo.id,
-            key: topicInfo.key,
-            name: topicInfo.name,
-          }
-          : null,
-        levelId,
-        levelLabel,
-        levelScore,
-        level: {
-          id: levelId,
-          label: levelLabel,
-          score: levelScore,
-        },
-        evaluatedAt: now,
-        evaluatorId: evaluatorSnapshot?.id || null,
-        evaluatorName: evaluatorSnapshot?.name || "",
-      })
-
-      enrollmentUpdates.push({
-        id: enrollmentId,
-        data: { lastEvaluations: nextLastEvaluations },
+          objective: objectiveInfo,
+          topicId: entryTopicId,
+          topicKey: entryTopicKey,
+          topic: topicInfo,
+          levelId,
+          levelLabel,
+          levelScore,
+          level: {
+            id: levelId,
+            label: levelLabel,
+            score: levelScore,
+          },
+          evaluatedAt: now,
+          evaluatorId: evaluatorSnapshot?.id || null,
+          evaluatorName: evaluatorSnapshot?.name || "",
+        })
       })
     })
 
-    if (evaluationsPayload.length === 0) {
+    if (!evaluationsPayload.length) {
       toast.info("Nenhuma avaliação selecionada para salvar.")
       return
     }
@@ -248,7 +272,9 @@ export const useGrade = ({ initialDate, initialFilter = "todos", events, onEvent
     try {
       await createEvaluationsBatch({ evaluations: evaluationsPayload })
       await Promise.all(
-        enrollmentUpdates.map(({ id, data }) => updateEnrollment({ id, data }))
+        Array.from(enrollmentUpdates.entries()).map(([enrollmentId, lastEvaluations]) => (
+          updateEnrollment({ id: enrollmentId, data: { lastEvaluations } })
+        ))
       )
 
       setSelectedEvent((prev) => {
@@ -258,48 +284,15 @@ export const useGrade = ({ initialDate, initialFilter = "todos", events, onEvent
 
         const updatedStudents = Array.isArray(prev.students)
           ? prev.students.map((student) => {
-            const levelId = evaluations?.[student.id]
-            if (!levelId) return student
-
-            const enrollment = student.enrollment
-            const enrollmentId = enrollment?.id || student.enrollmentId
-            if (!enrollmentId) return student
-
-            const { label: levelLabel, score: levelScore } = resolveLevelMeta(levelId)
-
-            const currentObjectiveEvaluations = enrollment?.lastEvaluations?.[objectiveId] || {}
-
-            const topicRecord = {
-              topicId: topicInfo?.id || topicId || null,
-              topicName: topicInfo?.name || "",
-              levelId,
-              levelLabel,
-              levelScore,
-              evaluatedAt: evaluatedAtIso,
-              evaluatedBy: evaluatorSnapshot?.id || null,
-              evaluatorName: evaluatorSnapshot?.name || "",
-            }
-
-            const nextObjectiveEvaluations = {
-              ...currentObjectiveEvaluations,
-              __meta: {
-                objectiveId: objectiveInfo.id,
-                objectiveName: objectiveInfo.name,
-              },
-              [topicKey]: topicRecord,
-            }
-
-            const nextLast = {
-              ...(enrollment?.lastEvaluations || {}),
-              [objectiveId]: nextObjectiveEvaluations,
-            }
-
+            const enrollmentId = student.enrollment?.id || student.enrollmentId
+            if (!enrollmentId || !enrollmentUpdates.has(enrollmentId)) return student
+            const lastEvaluations = enrollmentUpdates.get(enrollmentId)
             return {
               ...student,
-              lastEvaluations: nextLast,
+              lastEvaluations,
               enrollment: {
-                ...enrollment,
-                lastEvaluations: nextLast,
+                ...student.enrollment,
+                lastEvaluations,
               },
             }
           })

@@ -150,8 +150,6 @@ const GradeEventModal = ({
   const [draftEvaluations, setDraftEvaluations] = useState({})
 
   const currentTopicKey = useMemo(() => (selectedTopic ? selectedTopic : "__default__"), [selectedTopic])
-  const totalObjectives = objectives.length
-  const activeObjectiveNumber = activeObjectiveIndex >= 0 ? activeObjectiveIndex + 1 : 0
 
   useEffect(() => {
     if (!event || objectives.length === 0) {

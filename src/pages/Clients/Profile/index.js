@@ -1,5 +1,5 @@
 // src/pages/Clients/Profile/index.js
-import React, { useMemo, useState, useEffect, useRef } from "react"
+import React, { useCallback, useMemo, useState, useEffect } from "react"
 import PropTypes from "prop-types"
 import { connect } from "react-redux"
 import { useParams } from "react-router-dom"
@@ -23,67 +23,60 @@ import {
 } from "reactstrap"
 import classnames from "classnames"
 import { toast } from "react-toastify"
-
 import { setBreadcrumbItems } from "../../../store/Breadcrumb/actions"
 import { useClients, useEnrollments } from "../../../contexts"
-
+import { useImagePreview } from "../../../hooks"
 import MatriculasTab from "./MatriculasTab"
 import AvaliacoesTab from "./AvaliacoesTab"
 import { GENDER_OPTIONS, GENDERS } from "../../../constants/gender"
 import { STATUS_OPTIONS, STATUS } from "../../../constants/status"
 
+const INITIAL_FORM_STATE = {
+  nome: "",
+  email: "",
+  telefone: "",
+  dataNascimento: "",
+  dataCadastro: "",
+  ultimoAcesso: "",
+  sexo: GENDERS.MALE,
+  status: STATUS.ACTIVE,
+  cep: "",
+  estado: "",
+  cidade: "",
+  bairro: "",
+  endereco: "",
+  numero: "",
+  responsavel: "",
+  telefoneResponsavel: "",
+  informacoesSaude: "",
+  foto: "",
+}
+
 const Profile = ({ setBreadcrumbItems }) => {
   document.title = "Perfil | Painel Swim"
 
   const { id } = useParams()
-  const { clients, loading, error } = useClients()
+  const { clients, loading, error: clientsError, updateClient } = useClients()
   const { withdrawEnrollment } = useEnrollments()
+  const {
+    previewUrl,
+    file: photoFile,
+    setFromUrl: setPreviewFromUrl,
+    handleInputChange: handlePreviewChange,
+    clear: clearPreview,
+  } = useImagePreview()
+  const [formData, setFormData] = useState(INITIAL_FORM_STATE)
   const [activeTab, setActiveTab] = useState("profile")
-  const [isEditing, setIsEditing] = useState(false)
   const [removingEnrollmentId, setRemovingEnrollmentId] = useState(null)
+  const [isSaving, setIsSaving] = useState(false)
 
   const clienteAtual = useMemo(
     () => clients.find(client => String(client.id) === String(id)),
     [clients, id]
   )
 
-  // fonte única do form
-  const [formData, setFormData] = useState({
-    nome: "",
-    email: "",
-    telefone: "",
-    dataNascimento: "",
-    dataCadastro: "",
-    ultimoAcesso: "",
-    sexo: "",
-    status: "",
-    cep: "",
-    estado: "",
-    cidade: "",
-    bairro: "",
-    endereco: "",
-    numero: "",
-    responsavel: "",
-    telefoneResponsavel: "",
-    informacoesSaude: "",
-    foto: "",
-  })
-
-  const hydratedRef = useRef(false) // <- evita rehidratar e sobrescrever escolhas do usuário
-
-  useEffect(() => {
-    const breadcrumbItems = [
-      { title: "Painel Swim", link: "#" },
-      { title: "Clientes", link: "/clients" },
-      { title: "Perfil", link: "#" },
-    ]
-    setBreadcrumbItems("Perfil", breadcrumbItems)
-  }, [setBreadcrumbItems])
-
-  // Inicializa formData a partir do cliente atual (apenas uma vez)
-  useEffect(() => {
-    if (!clienteAtual || hydratedRef.current) return
-    hydratedRef.current = true
+  const hydrateForm = useCallback(() => {
+    if (!clienteAtual) return
 
     const formatDate = (value) => {
       if (!value) return ""
@@ -98,15 +91,14 @@ const Profile = ({ setBreadcrumbItems }) => {
     const metaAddress = clienteAtual.meta?.endereco || clienteAtual.address || {}
     const metaResponsavel = clienteAtual.meta?.responsavel || {}
 
-    setFormData(prev => ({
-      ...prev,
+    setFormData({
       nome: clienteAtual.fullName || `${clienteAtual.firstName || ""} ${clienteAtual.lastName || ""}`.trim(),
       email: clienteAtual.email || "",
       telefone: clienteAtual.phone || clienteAtual.meta?.telefone || "",
       dataNascimento: formatDate(clienteAtual.birthDate || clienteAtual.meta?.dataNascimento),
       dataCadastro: formatDate(clienteAtual.createdAt || clienteAtual.meta?.dataCadastro),
       ultimoAcesso: formatDate(clienteAtual.meta?.ultimoAcesso),
-      sexo: clienteAtual.meta?.sexo || GENDERS.MALE,
+      sexo: clienteAtual.meta?.sexo || clienteAtual.gender || GENDERS.MALE,
       status: clienteAtual.status || STATUS.ACTIVE,
       cep: metaAddress.cep || "",
       estado: metaAddress.estado || "",
@@ -117,16 +109,90 @@ const Profile = ({ setBreadcrumbItems }) => {
       responsavel: metaResponsavel.nome || "",
       telefoneResponsavel: metaResponsavel.telefone || "",
       informacoesSaude: clienteAtual.meta?.informacoesSaude || "",
-      foto: clienteAtual.photoUrl || prev.foto,
-    }))
-  }, [clienteAtual])
+      foto: clienteAtual.photoUrl || "",
+    })
 
-  const toggleEdit = () => setIsEditing(v => !v)
+    setPreviewFromUrl(clienteAtual.photoUrl || "")
+  }, [clienteAtual, setPreviewFromUrl])
 
+  useEffect(() => {
+    const breadcrumbItems = [
+      { title: "Painel Swim", link: "#" },
+      { title: "Clientes", link: "/clients" },
+      { title: "Perfil", link: "#" },
+    ]
+    setBreadcrumbItems("Perfil", breadcrumbItems)
+  }, [setBreadcrumbItems])
 
-  const handleSave = () => {
-    // TODO: integrar com `updateClient` para persistir alterações
-    setIsEditing(false)
+  useEffect(() => {
+    hydrateForm()
+  }, [hydrateForm])
+
+  const handlePhotoChange = (event) => {
+    handlePreviewChange(event)
+  }
+
+  const handleCancel = () => {
+    if (!clienteAtual) return
+    clearPreview()
+    hydrateForm()
+  }
+
+  const handleSave = async () => {
+    if (!clienteAtual) return
+
+    setIsSaving(true)
+
+    try {
+      if (!formData.nome.trim()) {
+        throw new Error("Informe o nome do cliente.")
+      }
+      if (!formData.email.trim()) {
+        throw new Error("Informe o e-mail do cliente.")
+      }
+
+      const payload = {
+        id: clienteAtual.id,
+        photoFile,
+        photoUrl: previewUrl || formData.foto,
+        fullName: formData.nome.trim(),
+        firstName: formData.nome.trim().split(" ")[0] || "",
+        lastName: formData.nome.trim().split(" ").slice(1).join(" "),
+        email: formData.email.trim(),
+        phone: formData.telefone.trim(),
+        status: formData.status,
+        birthDate: formData.dataNascimento || null,
+        gender: formData.sexo,
+        address: {
+          cep: formData.cep,
+          estado: formData.estado,
+          cidade: formData.cidade,
+          bairro: formData.bairro,
+          rua: formData.endereco,
+          numero: formData.numero,
+        },
+        meta: {
+          dataCadastro: formData.dataCadastro || null,
+          ultimoAcesso: formData.ultimoAcesso || null,
+          informacoesSaude: formData.informacoesSaude,
+          responsavel: {
+            nome: formData.responsavel,
+            telefone: formData.telefoneResponsavel,
+          },
+        },
+      }
+
+      await updateClient(clienteAtual.id, payload)
+
+      clearPreview()
+      hydrateForm()
+      toast.success("Perfil atualizado com sucesso!")
+    } catch (err) {
+      const message = err?.message || "Não foi possível atualizar o cliente."
+      toast.error(message)
+    } finally {
+      setIsSaving(false)
+    }
   }
 
   const handleInputChange = (e) => {
@@ -143,7 +209,7 @@ const Profile = ({ setBreadcrumbItems }) => {
     if (activeTab !== tab) setActiveTab(tab)
   }
 
-  const handleRemoveEnrollment = ({ enrollmentId, scheduleId }) => {
+  const handleRemoveEnrollment = ({ enrollmentId }) => {
     if (!enrollmentId) {
       toast.error("Não foi possível identificar a matrícula para remover.")
       return
@@ -151,6 +217,9 @@ const Profile = ({ setBreadcrumbItems }) => {
 
     setRemovingEnrollmentId(enrollmentId)
     withdrawEnrollment({ enrollmentId })
+      .then(() => {
+        toast.success("Matrícula removida com sucesso!")
+      })
       .catch((err) => {
         const message = err?.message || "Não foi possível remover a matrícula."
         toast.error(message)
@@ -170,9 +239,9 @@ const Profile = ({ setBreadcrumbItems }) => {
                 <div className="text-center py-5">
                   <Spinner size="sm" className="me-2" /> Carregando cliente...
                 </div>
-              ) : error ? (
+              ) : clientsError ? (
                 <Alert color="danger" fade={false}>
-                  Não foi possível carregar os dados do cliente. {error.message || "Tente novamente."}
+                  Não foi possível carregar os dados do cliente. {clientsError.message || "Tente novamente."}
                 </Alert>
               ) : !clienteAtual ? (
                 <Alert color="warning" fade={false}>
@@ -216,9 +285,9 @@ const Profile = ({ setBreadcrumbItems }) => {
                           <Card style={{ height: "auto", minHeight: "200px" }}>
                             <CardBody className="text-center p-2">
                               <div className="mb-3" style={{ height: "180px", width: "100%" }}>
-                                {formData.foto ? (
+                                {previewUrl || formData.foto ? (
                                   <img
-                                    src={formData.foto}
+                                    src={previewUrl || formData.foto}
                                     alt="Cliente"
                                     className="w-100 h-100"
                                     style={{ objectFit: "cover", borderRadius: "8px" }}
@@ -230,9 +299,14 @@ const Profile = ({ setBreadcrumbItems }) => {
                                 )}
                               </div>
                               <h5 className="mb-2">{formData.nome || "Cliente sem nome"}</h5>
-                              <Button size="sm" color="primary" tag="label" className="mb-2" disabled={!isEditing} type="button">
+                              <Button size="sm" color="primary" tag="label" className="mb-2" type="button">
                                 Escolher imagem
-                                <Input type="file" hidden accept="image/png,image/jpeg,image/webp" />
+                                <Input
+                                  type="file"
+                                  hidden
+                                  accept="image/png,image/jpeg,image/webp"
+                                  onChange={handlePhotoChange}
+                                />
                               </Button>
                               <div>
                                 <small className="text-muted d-block">Máx. 5MB</small>
@@ -243,24 +317,19 @@ const Profile = ({ setBreadcrumbItems }) => {
                         </Col>
 
                         <Col xl={10} lg={9}>
-                          <div className="d-flex justify-content-end mb-3">
-                            {!isEditing ? (
-                              <Button color="primary" size="sm" onClick={toggleEdit} type="button">
-                                <i className="mdi mdi-pencil me-1" />
-                                Editar
-                              </Button>
-                            ) : (
-                              <div className="d-flex gap-2">
-                                <Button color="success" size="sm" onClick={handleSave} type="button">
-                                  <i className="mdi mdi-check me-1" />
-                                  Salvar
-                                </Button>
-                                <Button color="secondary" size="sm" onClick={toggleEdit} type="button">
-                                  <i className="mdi mdi-close me-1" />
-                                  Cancelar
-                                </Button>
-                              </div>
-                            )}
+                          <div className="d-flex justify-content-end gap-2 mb-3">
+                            <Button color="success" size="sm" onClick={handleSave} type="button" disabled={isSaving}>
+                              {isSaving ? (
+                                <Spinner size="sm" className="me-2" />
+                              ) : (
+                                <i className="mdi mdi-check me-1" />
+                              )}
+                              Salvar
+                            </Button>
+                            <Button color="secondary" size="sm" onClick={handleCancel} type="button" disabled={isSaving}>
+                              <i className="mdi mdi-refresh me-1" />
+                              Cancelar
+                            </Button>
                           </div>
 
                           <div className="mb-4">
@@ -274,7 +343,6 @@ const Profile = ({ setBreadcrumbItems }) => {
                                     name="nome"
                                     id="nome"
                                     value={formData.nome}
-                                    readOnly={!isEditing}
                                     onChange={handleInputChange}
                                   />
                                 </FormGroup>
@@ -287,7 +355,6 @@ const Profile = ({ setBreadcrumbItems }) => {
                                     name="email"
                                     id="email"
                                     value={formData.email}
-                                    readOnly={!isEditing}
                                     onChange={handleInputChange}
                                   />
                                 </FormGroup>
@@ -303,7 +370,6 @@ const Profile = ({ setBreadcrumbItems }) => {
                                     name="telefone"
                                     id="telefone"
                                     value={formData.telefone}
-                                    readOnly={!isEditing}
                                     onChange={handleInputChange}
                                   />
                                 </FormGroup>
@@ -323,7 +389,6 @@ const Profile = ({ setBreadcrumbItems }) => {
                                           id={`sexo_${value}`}
                                           value={value}
                                           checked={formData.sexo === value}
-                                          disabled={!isEditing}
                                           onChange={handleRadioChange("sexo")}
                                         />
                                         <Label className="form-check-label" htmlFor={`sexo_${value}`}>
@@ -345,7 +410,6 @@ const Profile = ({ setBreadcrumbItems }) => {
                                     name="dataNascimento"
                                     id="dataNascimento"
                                     value={formData.dataNascimento}
-                                    readOnly={!isEditing}
                                     onChange={handleInputChange}
                                   />
                                 </FormGroup>
@@ -358,7 +422,6 @@ const Profile = ({ setBreadcrumbItems }) => {
                                     name="dataCadastro"
                                     id="dataCadastro"
                                     value={formData.dataCadastro}
-                                    readOnly={!isEditing}
                                     onChange={handleInputChange}
                                   />
                                 </FormGroup>
@@ -393,7 +456,6 @@ const Profile = ({ setBreadcrumbItems }) => {
                                           id={`status_${value}`}
                                           value={value}
                                           checked={formData.status === value}
-                                          disabled={!isEditing}
                                           onChange={handleRadioChange("status")}
                                         />
                                         <Label className="form-check-label" htmlFor={`status_${value}`}>
@@ -416,7 +478,6 @@ const Profile = ({ setBreadcrumbItems }) => {
                                 name="cep"
                                 id="cep"
                                 value={formData.cep}
-                                readOnly={!isEditing}
                                 onChange={handleInputChange}
                               />
                             </FormGroup>
@@ -430,7 +491,6 @@ const Profile = ({ setBreadcrumbItems }) => {
                                     name="estado"
                                     id="estado"
                                     value={formData.estado}
-                                    readOnly={!isEditing}
                                     onChange={handleInputChange}
                                   />
                                 </FormGroup>
@@ -443,7 +503,6 @@ const Profile = ({ setBreadcrumbItems }) => {
                                     name="cidade"
                                     id="cidade"
                                     value={formData.cidade}
-                                    readOnly={!isEditing}
                                     onChange={handleInputChange}
                                   />
                                 </FormGroup>
@@ -457,7 +516,6 @@ const Profile = ({ setBreadcrumbItems }) => {
                                 name="bairro"
                                 id="bairro"
                                 value={formData.bairro}
-                                readOnly={!isEditing}
                                 onChange={handleInputChange}
                               />
                             </FormGroup>
@@ -471,7 +529,6 @@ const Profile = ({ setBreadcrumbItems }) => {
                                     name="endereco"
                                     id="endereco"
                                     value={formData.endereco}
-                                    readOnly={!isEditing}
                                     onChange={handleInputChange}
                                   />
                                 </FormGroup>
@@ -484,7 +541,6 @@ const Profile = ({ setBreadcrumbItems }) => {
                                     name="numero"
                                     id="numero"
                                     value={formData.numero}
-                                    readOnly={!isEditing}
                                     onChange={handleInputChange}
                                   />
                                 </FormGroup>
@@ -501,7 +557,6 @@ const Profile = ({ setBreadcrumbItems }) => {
                                 name="responsavel"
                                 id="responsavel"
                                 value={formData.responsavel}
-                                readOnly={!isEditing}
                                 onChange={handleInputChange}
                               />
                             </FormGroup>
@@ -513,7 +568,6 @@ const Profile = ({ setBreadcrumbItems }) => {
                                 name="telefoneResponsavel"
                                 id="telefoneResponsavel"
                                 value={formData.telefoneResponsavel}
-                                readOnly={!isEditing}
                                 onChange={handleInputChange}
                               />
                             </FormGroup>
@@ -529,7 +583,6 @@ const Profile = ({ setBreadcrumbItems }) => {
                                 id="informacoesSaude"
                                 value={formData.informacoesSaude}
                                 rows="4"
-                                readOnly={!isEditing}
                                 onChange={handleInputChange}
                               />
                             </FormGroup>

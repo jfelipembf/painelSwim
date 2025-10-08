@@ -22,6 +22,7 @@ import { GENDER_OPTIONS } from "../../../constants/gender"
 import { STATUS_OPTIONS, STATUS } from "../../../constants/status"
 import { useStaff } from "../../../contexts"
 import { StaffRole, DEFAULT_STAFF_PASSWORD } from "../../../modules/staff"
+import { useImagePreview } from "../../../hooks"
 
 const INITIAL_FORM_STATE = {
   firstName: "",
@@ -36,6 +37,7 @@ const INITIAL_FORM_STATE = {
   specialties: "",
   notes: "",
   photoUrl: "",
+  photoFile: null,
   password: "",
   confirmPassword: "",
 }
@@ -65,6 +67,13 @@ const StaffProfile = ({ setBreadcrumbItems }) => {
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState(null)
   const [success, setSuccess] = useState(null)
+  const {
+    previewUrl,
+    file: photoFile,
+    setFromUrl: setPreviewUrlFromUrl,
+    handleInputChange: handlePreviewInputChange,
+    clear: clearPreview,
+  } = useImagePreview()
 
   useEffect(() => {
     const breadcrumbItems = [
@@ -87,7 +96,7 @@ const StaffProfile = ({ setBreadcrumbItems }) => {
         ? currentStaff.specialties.split(",").map(item => item.trim()).filter(Boolean)
         : []
 
-    setFormData({
+    const nextForm = {
       firstName: currentStaff.firstName || "",
       lastName: currentStaff.lastName || "",
       email: currentStaff.email || "",
@@ -102,8 +111,12 @@ const StaffProfile = ({ setBreadcrumbItems }) => {
       photoUrl: currentStaff.photoUrl || "",
       password: "",
       confirmPassword: "",
-    })
-  }, [currentStaff])
+      photoFile: null,
+    }
+
+    setFormData(nextForm)
+    setPreviewUrlFromUrl(nextForm.photoUrl || "")
+  }, [currentStaff, setPreviewUrlFromUrl])
 
   useEffect(() => {
     syncFormWithStaff()
@@ -114,11 +127,17 @@ const StaffProfile = ({ setBreadcrumbItems }) => {
     setFormData(prev => ({ ...prev, [field]: value }))
   }
 
+  const handlePhotoChange = (event) => {
+    if (!isEditing) return
+    handlePreviewInputChange(event)
+  }
+
   const toggleEdit = () => {
     setIsEditing(prev => {
       const next = !prev
       if (!next) {
         syncFormWithStaff()
+        clearPreview()
       }
       return next
     })
@@ -161,7 +180,8 @@ const StaffProfile = ({ setBreadcrumbItems }) => {
           ? formData.specialties.split(",").map(item => item.trim()).filter(Boolean)
           : [],
         notes: formData.notes,
-        photoUrl: formData.photoUrl,
+        photoUrl: previewUrl || formData.photoUrl,
+        photoFile: photoFile,
       }
 
       await updateStaff(currentStaff.id, updatePayload)
@@ -175,7 +195,9 @@ const StaffProfile = ({ setBreadcrumbItems }) => {
 
       setSuccess("Perfil atualizado com sucesso!")
       setIsEditing(false)
-      setFormData(prev => ({ ...prev, password: "", confirmPassword: "" }))
+      setFormData(prev => ({ ...prev, password: "", confirmPassword: "", photoUrl: updatePayload.photoUrl }))
+      clearPreview()
+      setPreviewUrlFromUrl(updatePayload.photoUrl || "")
     } catch (err) {
       const message = err?.message || "Não foi possível atualizar o perfil."
       setError(message)
@@ -208,9 +230,9 @@ const StaffProfile = ({ setBreadcrumbItems }) => {
             <Card>
               <CardBody className="text-center">
                 <div className="mb-3" style={{ height: "220px" }}>
-                  {formData.photoUrl ? (
+                  {previewUrl || formData.photoUrl ? (
                     <img
-                      src={formData.photoUrl}
+                      src={previewUrl || formData.photoUrl}
                       alt={formData.firstName || "Colaborador"}
                       className="w-100 h-100"
                       style={{ objectFit: "cover", borderRadius: "8px" }}
@@ -226,6 +248,17 @@ const StaffProfile = ({ setBreadcrumbItems }) => {
                 </div>
                 <h5 className="mb-2">{`${formData.firstName} ${formData.lastName}`.trim() || "Colaborador"}</h5>
                 <small className="text-muted d-block">Senha padrão: {DEFAULT_STAFF_PASSWORD}</small>
+                {isEditing ? (
+                  <Button size="sm" color="primary" tag="label" className="mt-3">
+                    Atualizar foto
+                    <Input
+                      type="file"
+                      hidden
+                      accept="image/png,image/jpeg,image/webp"
+                      onChange={handlePhotoChange}
+                    />
+                  </Button>
+                ) : null}
               </CardBody>
             </Card>
           </Col>

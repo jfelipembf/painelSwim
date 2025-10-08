@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 
-import { useActivities } from "../../../contexts"
+import { useActivities, useEvaluationPeriods } from "../../../contexts"
 import { useEvaluationsData } from "../../../modules/evaluations"
 import {
   cloneLastEvaluations,
@@ -50,11 +50,13 @@ const resolveScheduleId = (event) => (
 
 export const useEventEvaluationState = ({ event, isOpen, dynamicEvaluationLevels, enableDebug = false }) => {
   const { activities } = useActivities()
+  const { checkEvaluationAccess, nextPeriod } = useEvaluationPeriods()
 
   const [selectedObjective, setSelectedObjective] = useState("")
   const [selectedTopic, setSelectedTopic] = useState("")
   const [evaluations, setEvaluations] = useState({})
   const [draftEvaluations, setDraftEvaluations] = useState({})
+  const [evaluationAccess, setEvaluationAccess] = useState({ allowed: true, mode: "update", period: null, reason: "" })
 
   const activityFromContext = useMemo(
     () => resolveActivityContext(event, activities),
@@ -241,6 +243,16 @@ export const useEventEvaluationState = ({ event, isOpen, dynamicEvaluationLevels
         : null,
     }))
   }, [displayStudents, enableDebug, isOpen, selectedObjective])
+
+  useEffect(() => {
+    if (!isOpen) return
+    const access = checkEvaluationAccess?.(new Date())
+    if (!access) {
+      setEvaluationAccess({ allowed: true, mode: "update", period: null })
+      return
+    }
+    setEvaluationAccess(access)
+  }, [checkEvaluationAccess, isOpen])
 
   useEffect(() => {
     if (!event || objectives.length === 0) {
@@ -470,5 +482,7 @@ export const useEventEvaluationState = ({ event, isOpen, dynamicEvaluationLevels
     handleEvaluationChange,
     handleNextStep,
     prepareEntriesForSave,
+    evaluationAccess,
+    nextEvaluationPeriod: nextPeriod,
   }
 }

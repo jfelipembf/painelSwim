@@ -14,6 +14,8 @@ import {
   signInWithPopup,
   updateEmail,
   updatePassword,
+  updateProfile,
+  deleteUser,
   getAdditionalUserInfo,
 } from "firebase/auth"
 import {
@@ -25,9 +27,16 @@ import {
 
 class FirebaseAuthBackend {
   constructor(firebaseConfig) {
-    if (firebaseConfig) {
+    const existingApps = getApps()
+    const hasExistingApp = existingApps.length > 0
+
+    this.config = firebaseConfig || (hasExistingApp ? existingApps[0].options : null)
+    this.secondaryApp = null
+    this.secondaryAuth = null
+
+    if (firebaseConfig || hasExistingApp) {
       // Garante single-app
-      this.app = getApps().length ? getApp() : initializeApp(firebaseConfig)
+      this.app = hasExistingApp ? getApp() : initializeApp(firebaseConfig)
 
       // Módulos
       this.auth = getAuth(this.app)
@@ -49,6 +58,72 @@ class FirebaseAuthBackend {
     createUserWithEmailAndPassword(this.auth, email, password)
       .then((cred) => cred.user)
       .catch((err) => Promise.reject(this._handleError(err)))
+
+  _getSecondaryAuth = () => {
+    if (!this.config) {
+      throw new Error("Configuração do Firebase não disponível para criar usuários.")
+    }
+
+    if (!this.secondaryApp) {
+      const secondaryName = `${this.app?.name || "default"}-secondary`
+      const existingSecondary = getApps().find((app) => app.name === secondaryName)
+      this.secondaryApp = existingSecondary || initializeApp(this.config, secondaryName)
+    }
+
+    if (!this.secondaryAuth) {
+      this.secondaryAuth = getAuth(this.secondaryApp)
+    }
+
+    return this.secondaryAuth
+  }
+
+  createAuthUser = async ({ email, password, displayName }) => {
+    if (!email || !password) {
+      throw new Error("Email e senha são obrigatórios para criar um usuário.")
+    }
+
+    try {
+      const secondaryAuth = this._getSecondaryAuth()
+      const userCredential = await createUserWithEmailAndPassword(secondaryAuth, email, password)
+
+      if (displayName) {
+        await updateProfile(userCredential.user, { displayName }).catch(() => null)
+      }
+
+      return {
+        user: userCredential.user,
+        auth: secondaryAuth,
+      }
+    } catch (error) {
+      throw new Error(this._handleError(error))
+    }
+  }
+
+  updateAuthUserPassword = async ({ email, currentPassword, newPassword }) => {
+    if (!email) {
+      throw new Error("Informe o e-mail do usuário para atualizar a senha.")
+    }
+    if (!currentPassword || !newPassword) {
+      throw new Error("Informe a senha atual e a nova senha.")
+    }
+
+    const secondaryAuth = this._getSecondaryAuth()
+
+    try {
+      await signInWithEmailAndPassword(secondaryAuth, email, currentPassword)
+      const user = secondaryAuth.currentUser
+      if (!user) {
+        throw new Error("Usuário de autenticação não encontrado.")
+      }
+
+      await updatePassword(user, newPassword)
+      await signOut(secondaryAuth).catch(() => null)
+      return true
+    } catch (error) {
+      await signOut(secondaryAuth).catch(() => null)
+      throw new Error(this._handleError(error))
+    }
+  }
 
   /**
    * Atualiza o perfil do usuário autenticado

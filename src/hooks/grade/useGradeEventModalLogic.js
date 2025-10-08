@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { toast } from "react-toastify"
 
-import { useActivities } from "../../contexts"
+import { useActivities, useEvaluationPeriods } from "../../contexts"
 import { useEvaluationsData } from "../../modules/evaluations"
 import { DEFAULT_EVALUATION_LEVELS } from "../../constants/evaluationLevels"
 
@@ -105,6 +105,7 @@ const cloneLastEvaluations = (value = {}) => {
 
 export const useGradeEventModalLogic = ({ event, isOpen, onSave, toggle }) => {
   const { activities } = useActivities()
+  const { checkEvaluationAccess, nextPeriod } = useEvaluationPeriods()
 
   const dynamicEvaluationLevels = DEFAULT_EVALUATION_LEVELS
   const levelsLoading = false
@@ -177,11 +178,22 @@ export const useGradeEventModalLogic = ({ event, isOpen, onSave, toggle }) => {
   const [selectedTopic, setSelectedTopic] = useState("")
   const [evaluations, setEvaluations] = useState({})
   const [draftEvaluations, setDraftEvaluations] = useState({})
+  const [evaluationAccess, setEvaluationAccess] = useState({ allowed: true, mode: "update", period: null, reason: "" })
 
   const currentTopicKey = useMemo(
     () => (selectedTopic ? selectedTopic : "__default__"),
     [selectedTopic]
   )
+
+  useEffect(() => {
+    if (!isOpen) return
+    const access = checkEvaluationAccess?.(new Date())
+    if (!access) {
+      setEvaluationAccess({ allowed: true, mode: "update", period: null })
+      return
+    }
+    setEvaluationAccess(access)
+  }, [checkEvaluationAccess, isOpen])
 
   useEffect(() => {
     if (!event || objectives.length === 0) {
@@ -568,6 +580,11 @@ export const useGradeEventModalLogic = ({ event, isOpen, onSave, toggle }) => {
   )
 
   const handleSaveClick = useCallback(() => {
+    if (!evaluationAccess?.allowed) {
+      toast.warn(evaluationAccess?.reason || "Este evento está fora do período de avaliação configurado.")
+      return
+    }
+
     if (typeof onSave !== "function") {
       toggle()
       return
@@ -596,6 +613,7 @@ export const useGradeEventModalLogic = ({ event, isOpen, onSave, toggle }) => {
       levels: dynamicEvaluationLevels,
       students: displayStudents,
       event,
+      evaluationPeriod: evaluationAccess?.period || null,
     })
   }, [
     onSave,
@@ -608,6 +626,7 @@ export const useGradeEventModalLogic = ({ event, isOpen, onSave, toggle }) => {
     dynamicEvaluationLevels,
     displayStudents,
     event,
+    evaluationAccess,
   ])
 
   const displayTitle = useMemo(() => {
@@ -671,5 +690,7 @@ export const useGradeEventModalLogic = ({ event, isOpen, onSave, toggle }) => {
     levelsLoading,
     handleSaveClick,
     getStudentLastEvaluationLabel,
+    evaluationAccess,
+    nextEvaluationPeriod: nextPeriod,
   }
 }

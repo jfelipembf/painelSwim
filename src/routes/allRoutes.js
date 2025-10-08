@@ -42,6 +42,9 @@ import CreateActivity from "../pages/Activities/newActivitie"
 import TasksList from "../pages/Tasks/list"
 import NewTask from "../pages/Tasks/newTask"
 
+// Evaluations
+import EvaluationsConfig from "../pages/Evaluations/config"
+
 // Classes
 import ClassesList from "../pages/Classes/list"
 // Areas
@@ -86,6 +89,9 @@ const userRoutes = [
   // Tasks
   { path: "/tasks", component: <TasksList /> },
   { path: "/tasks/novo/:id?", component: <NewTask /> },
+
+  // Evaluations
+  { path: "/evaluations/config", component: <EvaluationsConfig /> },
 
   // Classes
   { path: "/classes", component: <ClassesList /> },

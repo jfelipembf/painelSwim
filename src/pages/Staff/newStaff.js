@@ -19,7 +19,7 @@ import {
 
 import { setBreadcrumbItems } from "../../store/actions"
 import { useStaff } from "../../contexts"
-import { StaffRole, StaffStatus } from "../../modules/staff"
+import { StaffRole, StaffStatus, DEFAULT_STAFF_PASSWORD } from "../../modules/staff"
 
 const initialForm = {
   firstName: "",
@@ -35,6 +35,9 @@ const initialForm = {
   notes: "",
   photoUrl: "",
   photoFile: null,
+  password: DEFAULT_STAFF_PASSWORD,
+  confirmPassword: DEFAULT_STAFF_PASSWORD,
+  newPassword: "",
 }
 
 const roleOptions = [
@@ -56,7 +59,7 @@ const NewStaff = ({ setBreadcrumbItems }) => {
   const navigate = useNavigate()
   const isEditing = Boolean(id)
 
-  const { staff, loading, createStaff, updateStaff } = useStaff()
+  const { staff, loading, createStaff, updateStaff, updateStaffPassword, DEFAULT_STAFF_PASSWORD: CONTEXT_DEFAULT_PASSWORD } = useStaff()
 
   const [formData, setFormData] = useState(initialForm)
   const [previewUrl, setPreviewUrl] = useState("")
@@ -91,6 +94,9 @@ const NewStaff = ({ setBreadcrumbItems }) => {
         notes: currentStaff.notes || "",
         photoUrl: currentStaff.photoUrl || "",
         photoFile: null,
+        password: DEFAULT_STAFF_PASSWORD,
+        confirmPassword: DEFAULT_STAFF_PASSWORD,
+        newPassword: "",
       })
       setPreviewUrl(currentStaff.photoUrl || "")
     }
@@ -138,18 +144,43 @@ const NewStaff = ({ setBreadcrumbItems }) => {
         throw new Error("Informe o e-mail do funcionário")
       }
 
-      const payload = {
-        ...formData,
-        specialties: formData.specialties
-          ? formData.specialties.split(",").map(item => item.trim()).filter(Boolean)
-          : [],
-      }
+      const specialties = formData.specialties
+        ? formData.specialties.split(",").map(item => item.trim()).filter(Boolean)
+        : []
 
       if (isEditing && id) {
-        await updateStaff(id, payload)
+        const { newPassword, confirmPassword, password, ...rest } = formData
+        const updatePayload = {
+          ...rest,
+          specialties,
+        }
+
+        await updateStaff(id, updatePayload)
+
+        if (newPassword?.trim()) {
+          if (newPassword.trim() !== confirmPassword.trim()) {
+            throw new Error("As senhas informadas não coincidem.")
+          }
+          await updateStaffPassword({
+            email: updatePayload.email,
+            newPassword,
+          })
+        }
+
         setSubmitSuccess("Funcionário atualizado com sucesso!")
       } else {
-        const newId = await createStaff(payload)
+        const { newPassword, confirmPassword, ...rest } = formData
+        if ((rest.password?.trim() || DEFAULT_STAFF_PASSWORD) !== (confirmPassword?.trim() || DEFAULT_STAFF_PASSWORD)) {
+          throw new Error("As senhas informadas não coincidem.")
+        }
+
+        const createPayload = {
+          ...rest,
+          password: rest.password?.trim() || DEFAULT_STAFF_PASSWORD,
+          specialties,
+        }
+
+        const newId = await createStaff(createPayload)
         setSubmitSuccess("Funcionário criado com sucesso!")
         setTimeout(() => navigate(`/staff/novo/${newId}`), 1200)
         return
@@ -311,6 +342,37 @@ const NewStaff = ({ setBreadcrumbItems }) => {
                           </FormGroup>
                         </Col>
                       </Row>
+
+                      <Row>
+                        <Col md={4}>
+                          <FormGroup className="mb-3">
+                            <Label for="password">Senha</Label>
+                            <Input
+                              id="password"
+                              type="password"
+                              value={formData.password}
+                              onChange={(e) => handleFieldChange("password", e.target.value)}
+                              placeholder={DEFAULT_STAFF_PASSWORD}
+                              disabled={isEditing}
+                            />
+                            <small className="text-muted">Utilizada no primeiro acesso do colaborador.</small>
+                          </FormGroup>
+                        </Col>
+                        {!isEditing ? (
+                          <Col md={4}>
+                            <FormGroup className="mb-3">
+                              <Label for="confirmPassword">Confirmar senha</Label>
+                              <Input
+                                id="confirmPassword"
+                                type="password"
+                                value={formData.confirmPassword}
+                                onChange={(e) => handleFieldChange("confirmPassword", e.target.value)}
+                                placeholder={DEFAULT_STAFF_PASSWORD}
+                              />
+                            </FormGroup>
+                          </Col>
+                        ) : null}
+                      </Row>
                     </div>
 
                     <div className="mb-4">
@@ -387,6 +449,38 @@ const NewStaff = ({ setBreadcrumbItems }) => {
                         </Col>
                       </Row>
                     </div>
+
+                    {isEditing ? (
+                      <div className="mb-4">
+                        <h5 className="mb-3">Atualização de senha</h5>
+                        <Row>
+                          <Col md={6}>
+                            <FormGroup className="mb-3">
+                              <Label for="newPassword">Nova senha</Label>
+                              <Input
+                                id="newPassword"
+                                type="password"
+                                value={formData.newPassword}
+                                onChange={(e) => handleFieldChange("newPassword", e.target.value)}
+                                placeholder="Nova senha"
+                              />
+                            </FormGroup>
+                          </Col>
+                          <Col md={6}>
+                            <FormGroup className="mb-3">
+                              <Label for="confirmPasswordUpdate">Confirmar nova senha</Label>
+                              <Input
+                                id="confirmPasswordUpdate"
+                                type="password"
+                                value={formData.confirmPassword}
+                                onChange={(e) => handleFieldChange("confirmPassword", e.target.value)}
+                                placeholder="Confirme a nova senha"
+                              />
+                            </FormGroup>
+                          </Col>
+                        </Row>
+                      </div>
+                    ) : null}
 
                     <div className="d-flex justify-content-end gap-2">
                       <Button type="button" color="link" className="text-decoration-none" onClick={() => navigate(-1)} disabled={isSubmitting}>

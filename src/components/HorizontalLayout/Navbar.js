@@ -78,7 +78,13 @@ const Navbar = props => {
                   </Link>
                 </li>
 
-               
+                <li className="nav-item">
+                  <Link to="/evaluations/config" className="nav-link">
+                    <i className="ti-ruler-pencil"></i> Avaliações
+                  </Link>
+                </li>
+
+
               </ul>
             </Collapse>
           </nav>

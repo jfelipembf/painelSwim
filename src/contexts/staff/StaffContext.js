@@ -7,6 +7,8 @@ import {
   createStaff,
   updateStaff,
   deleteStaff,
+  updateStaffPassword,
+  DEFAULT_STAFF_PASSWORD,
 } from "../../modules/staff"
 import { useStaffData } from "../../modules/staff/staff.hooks"
 import { uploadImageAndGetUrl } from "../../helpers/storage"
@@ -43,8 +45,13 @@ export const StaffProvider = ({ children, config }) => {
     }
 
     const { photoFile, ...dataPayload } = payload
-    const id = await createStaff({ academyId, data: { ...dataPayload, photoUrl } })
+    const result = await createStaff({ academyId, data: { ...dataPayload, photoUrl } })
+    const id = result?.id ?? result
+
     toast.success("Funcionário criado com sucesso!")
+
+    toast.info(`Senha padrão definida: ${DEFAULT_STAFF_PASSWORD}`)
+
     return id
   }, [academyId, handlePhotoUpload])
 
@@ -54,7 +61,7 @@ export const StaffProvider = ({ children, config }) => {
       photoUrl = await handlePhotoUpload({ id, file: payload.photoFile }) || photoUrl
     }
 
-    const { photoFile, ...dataPayload } = payload
+    const { photoFile, password, currentPassword, ...dataPayload } = payload
     await updateStaff({ id, data: { ...dataPayload, photoUrl } })
     toast.success("Funcionário atualizado com sucesso!")
     return id
@@ -66,6 +73,18 @@ export const StaffProvider = ({ children, config }) => {
     return id
   }, [])
 
+  const handlePasswordChange = useCallback(async ({ email, newPassword, currentPassword }) => {
+    try {
+      await updateStaffPassword({ email, newPassword, currentPassword })
+      toast.success("Senha atualizada com sucesso!")
+      return true
+    } catch (error) {
+      const message = error?.message || "Não foi possível atualizar a senha."
+      toast.error(message)
+      throw error
+    }
+  }, [])
+
   const value = useMemo(() => ({
     academyId,
     ...data,
@@ -74,7 +93,8 @@ export const StaffProvider = ({ children, config }) => {
     createStaff: handleCreate,
     updateStaff: handleUpdate,
     deleteStaff: handleDelete,
-  }), [academyId, data, handleCreate, handleDelete, handleUpdate, selectedStaff])
+    updateStaffPassword: handlePasswordChange,
+  }), [academyId, data, handleCreate, handleDelete, handlePasswordChange, handleUpdate, selectedStaff])
 
   return (
     <StaffContext.Provider value={value}>

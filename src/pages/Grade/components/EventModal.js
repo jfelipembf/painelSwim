@@ -13,6 +13,7 @@ import {
   Col,
   FormGroup,
   Label,
+  Alert,
 } from "reactstrap"
 
 import { useGradeEventModalLogic } from "../../../hooks/grade/useGradeEventModalLogic"
@@ -49,7 +50,14 @@ const GradeEventModal = ({
     levelsLoading,
     handleSaveClick,
     getStudentLastEvaluationLabel,
+    evaluationAccess,
+    nextEvaluationPeriod,
   } = useGradeEventModalLogic({ event, isOpen, onSave, toggle })
+
+  const evaluationBlocked = !evaluationAccess?.allowed
+  const nextPeriodMessage = nextEvaluationPeriod
+    ? `Próximo período: ${new Date(nextEvaluationPeriod.startDate).toLocaleDateString("pt-BR")} a ${new Date(nextEvaluationPeriod.endDate).toLocaleDateString("pt-BR")}.`
+    : "Nenhum próximo período configurado."
 
   return (
     <Modal isOpen={isOpen} toggle={toggle} size="lg" centered contentClassName="grade-event-modal">
@@ -78,6 +86,13 @@ const GradeEventModal = ({
       <ModalBody>
         {event && (
           <>
+            {evaluationBlocked ? (
+              <Alert color="warning" fade={false} className="mb-3">
+                <div className="fw-semibold">Avaliação indisponível</div>
+                <div>{evaluationAccess?.reason || "Esta turma está fora do período de avaliação configurado."}</div>
+                <div className="mt-2 text-muted small">{nextPeriodMessage}</div>
+              </Alert>
+            ) : null}
             <Row className="g-3 mb-4">
               <Col md={6}>
                 <div className="mb-3">
@@ -114,6 +129,7 @@ const GradeEventModal = ({
                     type="select"
                     value={selectedObjective}
                     onChange={(ev) => handleObjectiveChange(ev.target.value)}
+                    disabled={evaluationBlocked}
                   >
                     {objectives.length === 0 && <option value="">Sem objetivos cadastrados</option>}
                     {objectives.map((objective) => (
@@ -130,7 +146,7 @@ const GradeEventModal = ({
                     type="select"
                     value={selectedTopic}
                     onChange={(ev) => handleTopicChange(ev.target.value)}
-                    disabled={!topicsForObjective.length}
+                    disabled={!topicsForObjective.length || evaluationBlocked}
                   >
                     {topicsForObjective.length === 0 && <option value="">Sem tópicos disponíveis</option>}
                     {topicsForObjective.map((topic) => (
@@ -145,7 +161,7 @@ const GradeEventModal = ({
                   <Button
                     color={nextStep ? "primary" : "secondary"}
                     onClick={handleNextStep}
-                    disabled={!nextStep}
+                    disabled={!nextStep || evaluationBlocked}
                     className="w-100"
                   >
                     {nextStep ? "Próximo tópico" : "Sem próximos tópicos"}
@@ -214,7 +230,7 @@ const GradeEventModal = ({
                           type="select"
                           value={evaluations[student.id] || defaultLevelId}
                           onChange={(ev) => handleEvaluationChange(student.id, ev.target.value)}
-                          disabled={levelsLoading || dynamicEvaluationLevels.length === 0}
+                          disabled={levelsLoading || dynamicEvaluationLevels.length === 0 || evaluationBlocked}
                         >
                           {dynamicEvaluationLevels.map((level) => (
                             <option key={level.value || level.id} value={level.value || level.id}>
@@ -238,7 +254,7 @@ const GradeEventModal = ({
         <Button
           color="primary"
           onClick={handleSaveClick}
-          disabled={isSaving || !displayStudents.length}
+          disabled={isSaving || !displayStudents.length || evaluationBlocked}
         >
           {isSaving ? <Spinner size="sm" className="me-2" /> : null}
           Salvar avaliações

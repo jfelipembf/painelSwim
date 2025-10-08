@@ -33,7 +33,10 @@ export const useEvaluationsData = ({ academyId, clientId, scheduleId, objectiveI
       scheduleId,
       objectiveId,
       onData: (items) => {
-        setEvaluations(items)
+        const filtered = objectiveId
+          ? items.filter((item) => String(item.objectiveId) === String(objectiveId))
+          : items
+        setEvaluations(filtered)
         setLoading(false)
       },
       onError: (err) => {

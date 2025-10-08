@@ -17,7 +17,6 @@ const RadioGroup = ({ label, name, value, onChange, options, disabled = false, c
               checked={value === option.value}
               disabled={disabled}
               onChange={(e) => {
-                console.log(`${name} change:`, e.target.value)
                 onChange(e.target.value)
               }}
             />

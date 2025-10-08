@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react"
+import React, { useState } from "react"
 import PropTypes from "prop-types"
 import { connect } from "react-redux"
 import { Link } from "react-router-dom"
@@ -37,8 +37,8 @@ const getTypeClass = (isDefault) => {
 const LevelsList = ({ setBreadcrumbItems }) => {
   document.title = "Níveis | Painel Swim"
 
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState(null)
+  const [loading] = useState(false)
+  const [error] = useState(null)
   const [activeStatus, setActiveStatus] = useState("todos")
   const [activeType, setActiveType] = useState("padrao")
   const [dropdownOpen, setDropdownOpen] = useState(false)

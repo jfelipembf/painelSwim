@@ -1,5 +1,5 @@
 // src/pages/Clients/Profile/AvaliacoesTab.js
-import React, { Fragment, useEffect, useMemo, useState } from "react"
+import React, { useEffect, useMemo, useState } from "react"
 import {
   CardTitle,
   Button,
@@ -114,7 +114,7 @@ const AvaliacoesTab = ({ clienteId }) => {
         <div className="p-0">
           <div className="d-flex justify-content-between align-items-center mb-3">
             <CardTitle tag="h5" className="mb-0">
-              Acompanhamento de Avaliações do Cliente #{clienteId}
+              Avaliações
             </CardTitle>
           </div>
 

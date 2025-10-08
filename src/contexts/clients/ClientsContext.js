@@ -83,9 +83,6 @@ export const ClientsProvider = ({ children, config }) => {
     return id
   }
 
-  const getClientById = (clientId) =>
-    (data.clients || []).find((item) => String(item.id) === String(clientId)) || null
-
   const value = useMemo(() => ({
     academyId,
     ...data,
@@ -94,7 +91,7 @@ export const ClientsProvider = ({ children, config }) => {
     createClient: handleCreate,
     updateClient: handleUpdate,
     deleteClient: handleDelete,
-  }), [academyId, data, selectedClient])
+  }), [academyId, data, selectedClient, handleCreate, handleUpdate, handleDelete])
 
   return (
     <ClientsContext.Provider value={value}>

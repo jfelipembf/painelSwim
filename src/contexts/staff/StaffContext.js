@@ -74,7 +74,7 @@ export const StaffProvider = ({ children, config }) => {
     createStaff: handleCreate,
     updateStaff: handleUpdate,
     deleteStaff: handleDelete,
-  }), [academyId, data, selectedStaff])
+  }), [academyId, data, selectedStaff, handleCreate, handleUpdate, handleDelete])
 
   return (
     <StaffContext.Provider value={value}>

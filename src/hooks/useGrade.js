@@ -15,17 +15,6 @@ import { createEvaluationsBatch } from "../modules/evaluations"
 import { DEFAULT_EVALUATION_LEVELS, buildEvaluationLevelsMap } from "../constants/evaluationLevels"
 
 const toKey = (value) => (value === null || value === undefined ? "" : String(value))
-const toIsoString = (value) => {
-  if (!value) return null
-  if (value instanceof Date) return value.toISOString()
-  if (typeof value?.toDate === "function") return value.toDate().toISOString()
-  if (typeof value === "string") {
-    const parsed = new Date(value)
-    return Number.isNaN(parsed.getTime()) ? value : parsed.toISOString()
-  }
-  return String(value)
-}
-
 export const useGrade = ({ initialDate, initialFilter = "todos", events, onEventsChange } = {}) => {
   // Estado da grade
   const [currentDate, setCurrentDate] = useState(() => initialDate || new Date())
@@ -39,7 +28,7 @@ export const useGrade = ({ initialDate, initialFilter = "todos", events, onEvent
   const [isSavingEvaluations, setSavingEvaluations] = useState(false)
 
   const { user } = useAuth()
-  const { academyId, updateEnrollment } = useEnrollments()
+  const { academyId } = useEnrollments()
 
   // Calcular datas da semana
   const weekDates = calculateWeekDates(currentDate)
@@ -83,10 +72,10 @@ export const useGrade = ({ initialDate, initialFilter = "todos", events, onEvent
     setIsModalOpen(true)
   }
 
-  const closeModal = () => {
+  const closeModal = useCallback(() => {
     setIsModalOpen(false)
     setSelectedEvent(null)
-  }
+  }, [])
 
   // Utilitários
   const getEventsForSlot = (dayIndex, timeSlot) => {
@@ -157,7 +146,7 @@ export const useGrade = ({ initialDate, initialFilter = "todos", events, onEvent
       }
       : null
 
-    const evaluationsPayload = []
+    const aggregatedEvaluations = new Map()
     const enrollmentUpdates = new Map()
 
     evaluationEntries.forEach((entry) => {
@@ -165,8 +154,12 @@ export const useGrade = ({ initialDate, initialFilter = "todos", events, onEvent
       if (!entryObjectiveId) return
 
       const entryEvaluations = entry.evaluations || {}
-      const entryTopicKey = entry.topicKey || entry.topicId || entry.topic?.key || "__default__"
-      const entryTopicId = entry.topicId || entry.topic?.id || (entryTopicKey !== "__default__" ? entryTopicKey : null)
+      const rawTopicKey = entry.topicKey || entry.topicId || entry.topic?.key || "__default__"
+      const entryTopicKey = toKey(rawTopicKey || "__default__") || "__default__"
+      const entryTopicId = entry.topicId || entry.topic?.id
+      const entryTopicIdStr = entryTopicId !== undefined && entryTopicId !== null
+        ? toKey(entryTopicId)
+        : (entryTopicKey !== "__default__" ? entryTopicKey : null)
 
       const objectiveInfo = {
         id: entryObjectiveId,
@@ -175,12 +168,12 @@ export const useGrade = ({ initialDate, initialFilter = "todos", events, onEvent
 
       const topicInfo = entry.topic
         ? {
-          id: entry.topic.id || entryTopicId,
+          id: entry.topic.id || entryTopicIdStr,
           key: entry.topic.key || entryTopicKey,
           name: entry.topic.name || "",
         }
         : {
-          id: entryTopicId,
+          id: entryTopicIdStr,
           key: entryTopicKey,
           name: entry.topic?.name || entry.topicName || "",
         }
@@ -200,15 +193,16 @@ export const useGrade = ({ initialDate, initialFilter = "todos", events, onEvent
 
         const levelMeta = levelsById[levelId] || {}
         const levelLabel = levelMeta.label || ""
-        const levelScore = typeof levelMeta.score === "number" ? levelMeta.score : null
+        const levelScore = typeof levelMeta.score === "number" ? levelMeta.score : 0
+        const resolvedLevelLabel = levelLabel || (levelScore === 0 ? "Não avaliado" : "")
 
         const topicRecord = {
           topicId: topicInfo.id || entryTopicId || entryTopicKey,
           topicKey: topicInfo.key || entryTopicKey,
           topicName: topicInfo.name || "",
           levelId,
-          levelLabel,
-          levelScore,
+          levelLabel: resolvedLevelLabel,
+          levelScore: levelScore,
           evaluatedAt: evaluatedAtIso,
           evaluatedBy: evaluatorSnapshot?.id || null,
           evaluatorName: evaluatorSnapshot?.name || "",
@@ -236,31 +230,85 @@ export const useGrade = ({ initialDate, initialFilter = "todos", events, onEvent
 
         enrollmentUpdates.set(enrollmentId, nextLastEvaluations)
 
-        evaluationsPayload.push({
-          academyId: enrollment?.academyId || event?.academyId || academyId || null,
-          activityId: event?.activityId || enrollment?.scheduleSnapshot?.activityId || null,
-          activityName: event?.activityName || event?.activitySnapshot?.name || "",
-          scheduleId,
-          enrollmentId,
-          clientId,
-          objectiveId: objectiveInfo.id,
-          objective: objectiveInfo,
-          topicId: entryTopicId,
-          topicKey: entryTopicKey,
-          topic: topicInfo,
-          levelId,
-          levelLabel,
-          levelScore,
-          level: {
-            id: levelId,
-            label: levelLabel,
-            score: levelScore,
+        const evaluationKey = enrollmentId
+        if (!aggregatedEvaluations.has(evaluationKey)) {
+          const studentStage = student.stage || student.level || null
+
+          aggregatedEvaluations.set(evaluationKey, {
+            academyId: enrollment?.academyId || event?.academyId || academyId || null,
+            activityId: event?.activityId || enrollment?.scheduleSnapshot?.activityId || null,
+            activityName: event?.activityName || event?.activitySnapshot?.name || "",
+            scheduleId,
+            enrollmentId,
+            clientId,
+            studentId: student.id || null,
+            studentName: student.name || student.fullName || student.studentName || "",
+            student: {
+              id: student.id || null,
+              name: student.name || student.fullName || student.studentName || "",
+              ...(studentStage ? { stage: studentStage } : {}),
+            },
+            evaluatedAt: now,
+            evaluatorId: evaluatorSnapshot?.id || null,
+            evaluatorName: evaluatorSnapshot?.name || "",
+            evaluator: evaluatorSnapshot
+              ? {
+                id: evaluatorSnapshot.id || null,
+                name: evaluatorSnapshot.name || "",
+              }
+              : null,
+            objectivesMap: new Map(),
+          })
+        }
+
+        const aggregatedEntry = aggregatedEvaluations.get(evaluationKey)
+
+        if (!aggregatedEntry.objectivesMap.has(objectiveInfo.id)) {
+          aggregatedEntry.objectivesMap.set(objectiveInfo.id, {
+            id: objectiveInfo.id,
+            name: objectiveInfo.name || "",
+            topicsMap: new Map(),
+          })
+        }
+
+        const objectiveEntry = aggregatedEntry.objectivesMap.get(objectiveInfo.id)
+        if (!objectiveEntry.id) objectiveEntry.id = objectiveInfo.id
+        if (!objectiveEntry.name) objectiveEntry.name = objectiveInfo.name || ""
+
+        const topicEntry = {
+          id: entryTopicIdStr || entryTopicKey,
+          name: topicInfo.name || "",
+          result: {
+            label: resolvedLevelLabel,
+            value: levelScore,
           },
-          evaluatedAt: now,
-          evaluatorId: evaluatorSnapshot?.id || null,
-          evaluatorName: evaluatorSnapshot?.name || "",
-        })
+        }
+
+        objectiveEntry.topicsMap.set(entryTopicKey, topicEntry)
       })
+    })
+
+    const evaluationsPayload = Array.from(aggregatedEvaluations.values()).map((item) => {
+      const { objectivesMap, ...basePayload } = item
+
+      const objectives = Array.from(objectivesMap.values()).map((objective) => ({
+        id: objective.id,
+        name: objective.name,
+        topics: Array.from(objective.topicsMap.values()).map((topic) => ({
+          id: topic.id ? toKey(topic.id) : "",
+          name: topic.name,
+          result: {
+            label: topic.result?.label || "",
+            value: typeof topic.result?.value === "number" ? topic.result.value : 0,
+          },
+        })),
+      }))
+
+      return {
+        ...basePayload,
+        objectives,
+        isLatest: true,
+      }
     })
 
     if (!evaluationsPayload.length) {
@@ -271,11 +319,6 @@ export const useGrade = ({ initialDate, initialFilter = "todos", events, onEvent
     setSavingEvaluations(true)
     try {
       await createEvaluationsBatch({ evaluations: evaluationsPayload })
-      await Promise.all(
-        Array.from(enrollmentUpdates.entries()).map(([enrollmentId, lastEvaluations]) => (
-          updateEnrollment({ id: enrollmentId, data: { lastEvaluations } })
-        ))
-      )
 
       setSelectedEvent((prev) => {
         if (!prev) return prev
@@ -312,7 +355,7 @@ export const useGrade = ({ initialDate, initialFilter = "todos", events, onEvent
     } finally {
       setSavingEvaluations(false)
     }
-  }, [academyId, closeModal, updateEnrollment, user])
+  }, [academyId, closeModal, user])
 
   return {
     // Estado

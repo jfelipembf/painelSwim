@@ -68,7 +68,8 @@ export const listenEvaluations = ({
   if (academyId) filters.push(where("academyId", "==", academyId))
   if (clientId) filters.push(where("clientId", "==", clientId))
   if (scheduleId) filters.push(where("scheduleId", "==", scheduleId))
-  if (objectiveId) filters.push(where("objectiveId", "==", objectiveId))
+  // objectiveId filtering is handled client-side since documents agora
+  // armazenam objetivos apenas dentro da estrutura aninhada.
 
   const q = query(
     collection(db, EVALUATIONS_COLLECTION),

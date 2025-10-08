@@ -123,7 +123,6 @@ const Profile = ({ setBreadcrumbItems }) => {
 
 
   const handleSave = () => {
-    console.log("Salvando dados:", formData)
     setIsEditing(false)
   }
 

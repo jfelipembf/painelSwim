@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useState } from "react"
+import { createContext, useCallback, useContext, useMemo } from "react"
 import { toast } from "react-toastify"
 
 import { useAuth } from "../auth/AuthContext"
@@ -17,9 +17,8 @@ export const ClientsProvider = ({ children, config }) => {
   const academyId = getAcademyId({ config, user })
 
   const data = useClientsData({ academyId })
-  const [selectedClient, setSelectedClient] = useState(null)
 
-  const handlePhotoUpload = async ({ id, file }) => {
+  const handlePhotoUpload = useCallback(async ({ id, file }) => {
     if (!file) return null
     try {
       const upload = await uploadImageAndGetUrl({
@@ -33,9 +32,9 @@ export const ClientsProvider = ({ children, config }) => {
       toast.error("Não foi possível enviar a foto. Verifique o Firebase Storage.")
       return null
     }
-  }
+  }, [academyId])
 
-  const handleCreate = async (payload) => {
+  const handleCreate = useCallback(async (payload) => {
     let photoUrl = payload.photoUrl || ""
     if (payload.photoFile) {
       photoUrl = await handlePhotoUpload({ id: undefined, file: payload.photoFile }) || photoUrl
@@ -54,9 +53,9 @@ export const ClientsProvider = ({ children, config }) => {
     })
     toast.success("Cliente criado com sucesso!")
     return id
-  }
+  }, [academyId, handlePhotoUpload])
 
-  const handleUpdate = async (id, payload) => {
+  const handleUpdate = useCallback(async (id, payload) => {
     let photoUrl = payload.photoUrl || ""
     if (payload.photoFile) {
       photoUrl = await handlePhotoUpload({ id, file: payload.photoFile }) || photoUrl
@@ -75,23 +74,21 @@ export const ClientsProvider = ({ children, config }) => {
     })
     toast.success("Cliente atualizado com sucesso!")
     return id
-  }
+  }, [handlePhotoUpload])
 
-  const handleDelete = async (id) => {
+  const handleDelete = useCallback(async (id) => {
     await deleteClient(id)
     toast.success("Cliente removido com sucesso!")
     return id
-  }
+  }, [])
 
   const value = useMemo(() => ({
     academyId,
     ...data,
-    selectedClient,
-    setSelectedClient,
     createClient: handleCreate,
     updateClient: handleUpdate,
     deleteClient: handleDelete,
-  }), [academyId, data, selectedClient, handleCreate, handleUpdate, handleDelete])
+  }), [academyId, data, handleCreate, handleDelete, handleUpdate])
 
   return (
     <ClientsContext.Provider value={value}>

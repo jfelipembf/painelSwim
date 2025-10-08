@@ -16,6 +16,8 @@ import {
 } from "reactstrap"
 
 import { setBreadcrumbItems } from "../../../store/Breadcrumb/actions"
+import { GENDER_OPTIONS, GENDERS } from "../../../constants/gender"
+import { STATUS_OPTIONS, STATUS } from "../../../constants/status"
 
 const StaffProfile = ({ setBreadcrumbItems }) => {
   document.title = "Perfil do Funcionário | Painel Swim"
@@ -23,28 +25,29 @@ const StaffProfile = ({ setBreadcrumbItems }) => {
   const { id } = useParams()
   const [isEditing, setIsEditing] = useState(false)
 
-  // fonte única do form
-  const [formData, setFormData] = useState({
+  const initialFormState = {
     nome: "",
     email: "",
     telefone: "",
     dataNascimento: "",
     dataAdmissao: "",
     ultimoAcesso: "",
-    sexo: "masculino",
-    status: "ativo",
+    sexo: GENDERS.MALE,
+    status: STATUS.ACTIVE,
     cargo: "",
     salario: "",
     especialidades: "",
-    cep: "01234-567",
-    estado: "SP",
-    cidade: "São Paulo",
-    bairro: "Centro",
-    endereco: "Rua das Flores",
-    numero: "123",
+    cep: "",
+    estado: "",
+    cidade: "",
+    bairro: "",
+    endereco: "",
+    numero: "",
     informacoesProfissionais: "",
     foto: "",
-  })
+  }
+
+  const [formData, setFormData] = useState(initialFormState)
 
   useEffect(() => {
     const breadcrumbItems = [
@@ -60,6 +63,7 @@ const StaffProfile = ({ setBreadcrumbItems }) => {
   const toggleEdit = () => setIsEditing(v => !v)
 
   const handleSave = () => {
+    // TODO: integrar com serviço de atualização de colaboradores
     setIsEditing(false)
   }
 
@@ -218,51 +222,23 @@ const StaffProfile = ({ setBreadcrumbItems }) => {
                           <FormGroup className="mb-3">
                             <Label className="form-label d-block">Sexo</Label>
                             <div className="d-flex gap-4">
-                              <div className="form-check">
-                                <Input
-                                  className="form-check-input"
-                                  type="radio"
-                                  name="sexo"
-                                  id="sexo_masculino"
-                                  value="masculino"
-                                  checked={formData.sexo === "masculino"}
-                                  disabled={!isEditing}
-                                  onChange={handleRadioChange("sexo")}
-                                />
-                                <Label className="form-check-label" htmlFor="sexo_masculino">
-                                  Masculino
-                                </Label>
-                              </div>
-                              <div className="form-check">
-                                <Input
-                                  className="form-check-input"
-                                  type="radio"
-                                  name="sexo"
-                                  id="sexo_feminino"
-                                  value="feminino"
-                                  checked={formData.sexo === "feminino"}
-                                  disabled={!isEditing}
-                                  onChange={handleRadioChange("sexo")}
-                                />
-                                <Label className="form-check-label" htmlFor="sexo_feminino">
-                                  Feminino
-                                </Label>
-                              </div>
-                              <div className="form-check">
-                                <Input
-                                  className="form-check-input"
-                                  type="radio"
-                                  name="sexo"
-                                  id="sexo_outro"
-                                  value="outro"
-                                  checked={formData.sexo === "outro"}
-                                  disabled={!isEditing}
-                                  onChange={handleRadioChange("sexo")}
-                                />
-                                <Label className="form-check-label" htmlFor="sexo_outro">
-                                  Outro
-                                </Label>
-                              </div>
+                              {GENDER_OPTIONS.map(({ value, label }) => (
+                                <div className="form-check" key={value}>
+                                  <Input
+                                    className="form-check-input"
+                                    type="radio"
+                                    name="sexo"
+                                    id={`sexo_${value}`}
+                                    value={value}
+                                    checked={formData.sexo === value}
+                                    disabled={!isEditing}
+                                    onChange={handleRadioChange("sexo")}
+                                  />
+                                  <Label className="form-check-label" htmlFor={`sexo_${value}`}>
+                                    {label}
+                                  </Label>
+                                </div>
+                              ))}
                             </div>
                           </FormGroup>
                         </Col>
@@ -272,36 +248,23 @@ const StaffProfile = ({ setBreadcrumbItems }) => {
                           <FormGroup className="mb-3">
                             <Label className="form-label d-block">Status</Label>
                             <div className="d-flex gap-4">
-                              <div className="form-check">
-                                <Input
-                                  className="form-check-input"
-                                  type="radio"
-                                  name="status"
-                                  id="status_ativo"
-                                  value="ativo"
-                                  checked={formData.status === "ativo"}
-                                  disabled={!isEditing}
-                                  onChange={handleRadioChange("status")}
-                                />
-                                <Label className="form-check-label" htmlFor="status_ativo">
-                                  Ativo
-                                </Label>
-                              </div>
-                              <div className="form-check">
-                                <Input
-                                  className="form-check-input"
-                                  type="radio"
-                                  name="status"
-                                  id="status_inativo"
-                                  value="inativo"
-                                  checked={formData.status === "inativo"}
-                                  disabled={!isEditing}
-                                  onChange={handleRadioChange("status")}
-                                />
-                                <Label className="form-check-label" htmlFor="status_inativo">
-                                  Inativo
-                                </Label>
-                              </div>
+                              {STATUS_OPTIONS.map(({ value, label }) => (
+                                <div className="form-check" key={value}>
+                                  <Input
+                                    className="form-check-input"
+                                    type="radio"
+                                    name="status"
+                                    id={`status_${value}`}
+                                    value={value}
+                                    checked={formData.status === value}
+                                    disabled={!isEditing}
+                                    onChange={handleRadioChange("status")}
+                                  />
+                                  <Label className="form-check-label" htmlFor={`status_${value}`}>
+                                    {label}
+                                  </Label>
+                                </div>
+                              ))}
                             </div>
                           </FormGroup>
                         </Col>

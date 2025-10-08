@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useState } from "react"
+import { createContext, useCallback, useContext, useMemo, useState } from "react"
 import { toast } from "react-toastify"
 
 import { useAuth } from "../auth/AuthContext"
@@ -20,7 +20,7 @@ export const StaffProvider = ({ children, config }) => {
   const data = useStaffData({ academyId })
   const [selectedStaff, setSelectedStaff] = useState(null)
 
-  const handlePhotoUpload = async ({ id, file }) => {
+  const handlePhotoUpload = useCallback(async ({ id, file }) => {
     if (!file) return null
     try {
       const upload = await uploadImageAndGetUrl({
@@ -34,9 +34,9 @@ export const StaffProvider = ({ children, config }) => {
       toast.error("Não foi possível enviar a foto. Verifique a configuração do Firebase Storage.")
       return null
     }
-  }
+  }, [academyId])
 
-  const handleCreate = async (payload) => {
+  const handleCreate = useCallback(async (payload) => {
     let photoUrl = payload.photoUrl || ""
     if (payload.photoFile) {
       photoUrl = await handlePhotoUpload({ id: undefined, file: payload.photoFile }) || photoUrl
@@ -46,9 +46,9 @@ export const StaffProvider = ({ children, config }) => {
     const id = await createStaff({ academyId, data: { ...dataPayload, photoUrl } })
     toast.success("Funcionário criado com sucesso!")
     return id
-  }
+  }, [academyId, handlePhotoUpload])
 
-  const handleUpdate = async (id, payload) => {
+  const handleUpdate = useCallback(async (id, payload) => {
     let photoUrl = payload.photoUrl || ""
     if (payload.photoFile) {
       photoUrl = await handlePhotoUpload({ id, file: payload.photoFile }) || photoUrl
@@ -58,13 +58,13 @@ export const StaffProvider = ({ children, config }) => {
     await updateStaff({ id, data: { ...dataPayload, photoUrl } })
     toast.success("Funcionário atualizado com sucesso!")
     return id
-  }
+  }, [handlePhotoUpload])
 
-  const handleDelete = async (id) => {
+  const handleDelete = useCallback(async (id) => {
     await deleteStaff(id)
     toast.success("Funcionário removido com sucesso!")
     return id
-  }
+  }, [])
 
   const value = useMemo(() => ({
     academyId,
@@ -74,7 +74,7 @@ export const StaffProvider = ({ children, config }) => {
     createStaff: handleCreate,
     updateStaff: handleUpdate,
     deleteStaff: handleDelete,
-  }), [academyId, data, selectedStaff, handleCreate, handleUpdate, handleDelete])
+  }), [academyId, data, handleCreate, handleDelete, handleUpdate, selectedStaff])
 
   return (
     <StaffContext.Provider value={value}>

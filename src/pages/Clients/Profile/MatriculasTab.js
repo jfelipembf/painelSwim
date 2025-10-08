@@ -10,6 +10,7 @@ import {
 } from 'reactstrap'
 import { Link } from 'react-router-dom'
 import { useEnrollmentsData } from '../../../modules/enrollments'
+import { STATUS, STATUS_BADGE_VARIANTS, STATUS_LABELS } from '../../../constants/status'
 
 const MatriculasTab = ({
   clienteId,
@@ -21,17 +22,19 @@ const MatriculasTab = ({
 
   const getStatusBadge = (status) => {
     const normalized = String(status || '').toLowerCase()
-    const statusMap = {
-      ativo: { text: 'Ativa', color: 'success' },
-      active: { text: 'Ativa', color: 'success' },
-      inativo: { text: 'Inativa', color: 'secondary' },
-      inactive: { text: 'Inativa', color: 'secondary' },
-      cancelada: { text: 'Cancelada', color: 'danger' },
-      canceled: { text: 'Cancelada', color: 'danger' },
-      pendente: { text: 'Pendente', color: 'warning' },
-      pending: { text: 'Pendente', color: 'warning' },
+    if (normalized === STATUS.ACTIVE || normalized === 'active') {
+      return { text: STATUS_LABELS[STATUS.ACTIVE], color: STATUS_BADGE_VARIANTS[STATUS.ACTIVE] }
     }
-    return statusMap[normalized] || { text: 'Desconhecido', color: 'secondary' }
+    if (normalized === STATUS.INACTIVE || normalized === 'inactive') {
+      return { text: STATUS_LABELS[STATUS.INACTIVE], color: STATUS_BADGE_VARIANTS[STATUS.INACTIVE] }
+    }
+    if (normalized === STATUS.PAUSED || normalized === 'pending') {
+      return { text: STATUS_LABELS[STATUS.PAUSED], color: STATUS_BADGE_VARIANTS[STATUS.PAUSED] }
+    }
+    if (normalized === 'cancelada' || normalized === 'canceled') {
+      return { text: 'Cancelada', color: 'danger' }
+    }
+    return { text: 'Desconhecido', color: 'secondary' }
   }
 
   const fallbackName = `#${clienteId}`

@@ -2,50 +2,43 @@ import React from "react"
 import PropTypes from "prop-types"
 import { Badge } from "reactstrap"
 
-// Componente reutilizável para badges de status
+import { STATUS, STATUS_LABELS, STATUS_BADGE_VARIANTS } from "../constants/status"
+
 const StatusBadge = ({ status, className = "" }) => {
-  const getStatusConfig = (status) => {
-    switch (status?.toLowerCase()) {
-      case "ativo":
-        return {
-          label: "Ativo",
-          className: "badge bg-success"
-        }
-      case "inativo":
-        return {
-          label: "Inativo",
-          className: "badge bg-secondary"
-        }
-      case "pendente":
-        return {
-          label: "Pendente",
-          className: "badge bg-warning text-dark"
-        }
-      case "suspenso":
-        return {
-          label: "Suspenso",
-          className: "badge bg-warning text-dark"
-        }
-      default:
-        return {
-          label: status || "Desconhecido",
-          className: "badge bg-light text-dark"
-        }
-    }
+  const normalized = String(status || "").toLowerCase()
+
+  let label = status || "Desconhecido"
+  let variant = "light"
+  let extraClasses = "text-dark"
+
+  if (normalized === STATUS.ACTIVE || normalized === "active") {
+    label = STATUS_LABELS[STATUS.ACTIVE]
+    variant = STATUS_BADGE_VARIANTS[STATUS.ACTIVE]
+    extraClasses = ""
+  } else if (normalized === STATUS.INACTIVE || normalized === "inactive") {
+    label = STATUS_LABELS[STATUS.INACTIVE]
+    variant = STATUS_BADGE_VARIANTS[STATUS.INACTIVE]
+    extraClasses = ""
+  } else if (normalized === STATUS.PAUSED || normalized === "pending") {
+    label = STATUS_LABELS[STATUS.PAUSED]
+    variant = STATUS_BADGE_VARIANTS[STATUS.PAUSED]
+    extraClasses = variant === "warning" ? "text-dark" : ""
+  } else if (normalized === "suspenso" || normalized === "suspended") {
+    label = "Suspenso"
+    variant = "warning"
+    extraClasses = "text-dark"
   }
 
-  const config = getStatusConfig(status)
-
   return (
-    <Badge className={`${config.className} ${className}`}>
-      {config.label}
+    <Badge color={variant} className={`${extraClasses} ${className}`.trim()}>
+      {label}
     </Badge>
   )
 }
 
 StatusBadge.propTypes = {
   status: PropTypes.string.isRequired,
-  className: PropTypes.string
+  className: PropTypes.string,
 }
 
 export default StatusBadge

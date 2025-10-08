@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useState } from "react"
+import { createContext, useCallback, useContext, useMemo, useState } from "react"
 import { toast } from "react-toastify"
 
 import { useAuth } from "../auth/AuthContext"
@@ -20,7 +20,7 @@ export const ActivitiesProvider = ({ children, config }) => {
   const data = useActivitiesData({ academyId })
   const [selectedActivity, setSelectedActivity] = useState(null)
 
-  const handleCreate = async (payload) => {
+  const handleCreate = useCallback(async (payload) => {
     let imageUrl = payload.imageUrl || ""
     if (payload.imageFile) {
       try {
@@ -40,9 +40,9 @@ export const ActivitiesProvider = ({ children, config }) => {
     const id = await createActivity({ academyId, data: { ...data, imageUrl } })
     toast.success("Atividade criada com sucesso!")
     return id
-  }
+  }, [academyId])
 
-  const handleUpdate = async (id, payload) => {
+  const handleUpdate = useCallback(async (id, payload) => {
     let imageUrl = payload.imageUrl || ""
     if (payload.imageFile) {
       try {
@@ -62,13 +62,13 @@ export const ActivitiesProvider = ({ children, config }) => {
     await updateActivity({ id, data: { ...data, imageUrl } })
     toast.success("Atividade atualizada com sucesso!")
     return id
-  }
+  }, [academyId])
 
-  const handleDelete = async (id) => {
+  const handleDelete = useCallback(async (id) => {
     await deleteActivity(id)
     toast.success("Atividade removida com sucesso!")
     return id
-  }
+  }, [])
 
   const value = useMemo(() => ({
     academyId,
@@ -78,7 +78,7 @@ export const ActivitiesProvider = ({ children, config }) => {
     createActivity: handleCreate,
     updateActivity: handleUpdate,
     deleteActivity: handleDelete,
-  }), [academyId, data, selectedActivity])
+  }), [academyId, data, handleCreate, handleDelete, handleUpdate, selectedActivity])
 
   return (
     <ActivitiesContext.Provider value={value}>

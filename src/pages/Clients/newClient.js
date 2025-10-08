@@ -18,6 +18,8 @@ import {
 
 import { setBreadcrumbItems } from "../../store/actions"
 import { useClients } from "../../contexts"
+import { GENDER_OPTIONS, GENDERS } from "../../constants/gender"
+import { STATUS_OPTIONS, STATUS } from "../../constants/status"
 
 const NewClient = ({ setBreadcrumbItems }) => {
   document.title = "Novo Cliente | Painel Swim"
@@ -27,14 +29,14 @@ const NewClient = ({ setBreadcrumbItems }) => {
   const [submitError, setSubmitError] = useState("")
   const [submitSuccess, setSubmitSuccess] = useState("")
 
-  const [formData, setFormData] = useState({
+  const initialFormState = {
     foto: "",
     fotoPreview: "",
     fotoFile: null,
     nome: "",
     sobrenome: "",
     dataNascimento: "",
-    sexo: "",
+    sexo: GENDERS.MALE,
     email: "",
     telefone: "",
     cep: "",
@@ -45,8 +47,11 @@ const NewClient = ({ setBreadcrumbItems }) => {
     numero: "",
     responsavel: "",
     telefoneResponsavel: "",
-    informacoesSaude: ""
-  })
+    informacoesSaude: "",
+    status: STATUS.ACTIVE,
+  }
+
+  const [formData, setFormData] = useState(initialFormState)
 
   useEffect(() => {
     const breadcrumbItems = [
@@ -176,10 +181,9 @@ const NewClient = ({ setBreadcrumbItems }) => {
                               value={formData.sexo}
                               onChange={handleInputChange}
                             >
-                              <option value="">Selecione</option>
-                              <option value="masculino">Masculino</option>
-                              <option value="feminino">Feminino</option>
-                              <option value="outro">Outro</option>
+                              {GENDER_OPTIONS.map(({ value, label }) => (
+                                <option key={value} value={value}>{label}</option>
+                              ))}
                             </Input>
                           </FormGroup>
                         </Col>
@@ -209,6 +213,22 @@ const NewClient = ({ setBreadcrumbItems }) => {
                               value={formData.email}
                               onChange={handleInputChange}
                             />
+                          </FormGroup>
+                        </Col>
+                        <Col md={4}>
+                          <FormGroup className="mb-3">
+                            <Label for="status">Status</Label>
+                            <Input
+                              id="status"
+                              name="status"
+                              type="select"
+                              value={formData.status}
+                              onChange={handleInputChange}
+                            >
+                              {STATUS_OPTIONS.map(({ value, label }) => (
+                                <option key={value} value={value}>{label}</option>
+                              ))}
+                            </Input>
                           </FormGroup>
                         </Col>
                         <Col md={4}>
@@ -372,26 +392,7 @@ const NewClient = ({ setBreadcrumbItems }) => {
                     if (formData.fotoPreview) {
                       URL.revokeObjectURL(formData.fotoPreview)
                     }
-                    setFormData({
-                      foto: "",
-                      fotoPreview: "",
-                      fotoFile: null,
-                      nome: "",
-                      sobrenome: "",
-                      dataNascimento: "",
-                      sexo: "",
-                      email: "",
-                      telefone: "",
-                      cep: "",
-                      estado: "",
-                      cidade: "",
-                      bairro: "",
-                      endereco: "",
-                      numero: "",
-                      responsavel: "",
-                      telefoneResponsavel: "",
-                      informacoesSaude: "",
-                    })
+                    setFormData(initialFormState)
                     setSubmitError("")
                     setSubmitSuccess("")
                   }}>
@@ -420,7 +421,7 @@ const NewClient = ({ setBreadcrumbItems }) => {
                         email: formData.email.trim(),
                         phone: formData.telefone.trim(),
                         birthDate: formData.dataNascimento ? new Date(formData.dataNascimento) : null,
-                        status: "ativo",
+                        status: formData.status,
                         gender: formData.sexo,
                         address: {
                           cep: formData.cep,
@@ -443,26 +444,7 @@ const NewClient = ({ setBreadcrumbItems }) => {
                       if (formData.fotoPreview) {
                         URL.revokeObjectURL(formData.fotoPreview)
                       }
-                      setFormData({
-                        foto: "",
-                        fotoPreview: "",
-                        fotoFile: null,
-                        nome: "",
-                        sobrenome: "",
-                        dataNascimento: "",
-                        sexo: "",
-                        email: "",
-                        telefone: "",
-                        cep: "",
-                        estado: "",
-                        cidade: "",
-                        bairro: "",
-                        endereco: "",
-                        numero: "",
-                        responsavel: "",
-                        telefoneResponsavel: "",
-                        informacoesSaude: "",
-                      })
+                      setFormData(initialFormState)
                     } catch (error) {
                       const message = error?.message || "Não foi possível salvar o cliente."
                       setSubmitError(message)

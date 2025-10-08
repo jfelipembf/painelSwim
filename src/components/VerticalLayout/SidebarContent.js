@@ -186,6 +186,13 @@ const SidebarContent = props => {
             </li>
 
             <li>
+              <Link to="/tasks" className="waves-effect">
+                <i className="mdi mdi-checkbox-marked-circle-outline"></i>
+                <span>Tarefas</span>
+              </Link>
+            </li>
+
+            <li>
               <Link to="/grade" className="waves-effect">
                 <i className="mdi mdi-calendar-clock"></i>
                 <span>Grade Horária</span>

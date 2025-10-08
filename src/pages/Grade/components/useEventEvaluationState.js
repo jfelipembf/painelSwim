@@ -45,12 +45,16 @@ const resolveScheduleId = (event) => (
   event?.scheduleId
     || event?.id
     || event?.meta?.scheduleId
-    || event?.scheduleSnapshot?.id
     || null
 )
 
 export const useEventEvaluationState = ({ event, isOpen, dynamicEvaluationLevels, enableDebug = false }) => {
   const { activities } = useActivities()
+
+  const [selectedObjective, setSelectedObjective] = useState("")
+  const [selectedTopic, setSelectedTopic] = useState("")
+  const [evaluations, setEvaluations] = useState({})
+  const [draftEvaluations, setDraftEvaluations] = useState({})
 
   const activityFromContext = useMemo(
     () => resolveActivityContext(event, activities),
@@ -225,6 +229,7 @@ export const useEventEvaluationState = ({ event, isOpen, dynamicEvaluationLevels
     })
   ), [scheduleLatestByStudent, studentEnrollmentMap, students])
 
+  // eslint-disable-next-line no-use-before-define
   useEffect(() => {
     if (!enableDebug || !isOpen) return
     displayStudents.map((student) => ({
@@ -236,11 +241,6 @@ export const useEventEvaluationState = ({ event, isOpen, dynamicEvaluationLevels
         : null,
     }))
   }, [displayStudents, enableDebug, isOpen, selectedObjective])
-
-  const [selectedObjective, setSelectedObjective] = useState("")
-  const [selectedTopic, setSelectedTopic] = useState("")
-  const [evaluations, setEvaluations] = useState({})
-  const [draftEvaluations, setDraftEvaluations] = useState({})
 
   useEffect(() => {
     if (!event || objectives.length === 0) {

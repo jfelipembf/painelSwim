@@ -72,6 +72,12 @@ const Navbar = props => {
                   </Link>
                 </li>
 
+                <li className="nav-item">
+                  <Link to="/tasks" className="nav-link">
+                    <i className="ti-check-box"></i> Tarefas
+                  </Link>
+                </li>
+
                
               </ul>
             </Collapse>

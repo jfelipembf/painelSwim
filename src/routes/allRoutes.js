@@ -38,6 +38,10 @@ import StaffProfile from "../pages/Staff/staffProfile"
 import ActivitiesList from "../pages/Activities/list"
 import CreateActivity from "../pages/Activities/newActivitie"
 
+// Tasks
+import TasksList from "../pages/Tasks/list"
+import NewTask from "../pages/Tasks/newTask"
+
 // Classes
 import ClassesList from "../pages/Classes/list"
 // Areas
@@ -64,7 +68,7 @@ const userRoutes = [
   { path: "/clients", component: <ClientsList /> },
   { path: "/clients/novo", component: <NewClient /> },
   { path: "/clients/profile/:id", component: <Profile /> },
-  { path: "/clients/profile/:id/matricular", component: <EnrollmentCalendar /> },
+  { path: "/clients/profile/:id/matricular", component: <EnrollmentCalendar /> }, // TODO: confirmar necessidade desta rota antes do deploy
 
   // Grade
   { path: "/grade", component: <Grade /> },
@@ -78,6 +82,10 @@ const userRoutes = [
   // Activities
   { path: "/activities", component: <ActivitiesList /> },
   { path: "/activities/novo/:id?", component: <CreateActivity /> },
+
+  // Tasks
+  { path: "/tasks", component: <TasksList /> },
+  { path: "/tasks/novo/:id?", component: <NewTask /> },
 
   // Classes
   { path: "/classes", component: <ClassesList /> },

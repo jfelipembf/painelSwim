@@ -1,17 +1,9 @@
 import PropTypes from 'prop-types'
-import React, { useState } from "react"
+import React from "react"
 
 import { connect } from "react-redux"
 
 import { Link } from "react-router-dom"
-
-// Reactstrap
-import { Dropdown, DropdownToggle, DropdownMenu, DropdownItem } from "reactstrap"
-
-// Import menuDropdown
-import LanguageDropdown from "../CommonForBoth/TopbarDropdown/LanguageDropdown"
-import NotificationDropdown from "../CommonForBoth/TopbarDropdown/NotificationDropdown"
-import ProfileMenu from "../CommonForBoth/TopbarDropdown/ProfileMenu"
 
 // import megamenuImg from "../../assets/images/megamenu-img.png"
 import logoIcon from "../../assets/images/logoIcon.png"
@@ -28,38 +20,6 @@ import {
 } from "../../store/actions"
 
 const Header = props => {
-  const [search, setsearch] = useState(false)
-  const [createmenu, setCreateMenu] = useState(false)
-
-  // const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)
-
-  function toggleFullscreen() {
-    if (
-      !document.fullscreenElement &&
-      /* alternative standard method */ !document.mozFullScreenElement &&
-      !document.webkitFullscreenElement
-    ) {
-      // current working methods
-      if (document.documentElement.requestFullscreen) {
-        document.documentElement.requestFullscreen()
-      } else if (document.documentElement.mozRequestFullScreen) {
-        document.documentElement.mozRequestFullScreen()
-      } else if (document.documentElement.webkitRequestFullscreen) {
-        document.documentElement.webkitRequestFullscreen(
-          Element.ALLOW_KEYBOARD_INPUT
-        )
-      }
-    } else {
-      if (document.cancelFullScreen) {
-        document.cancelFullScreen()
-      } else if (document.mozCancelFullScreen) {
-        document.mozCancelFullScreen()
-      } else if (document.webkitCancelFullScreen) {
-        document.webkitCancelFullScreen()
-      }
-    }
-  }
-
   function tToggle() {
     var body = document.body;
     body.classList.toggle("vertical-collpsed");
@@ -100,16 +60,6 @@ const Header = props => {
             >
               <i className="mdi mdi-menu"></i>
             </button>
-            <div className="d-none d-sm-block">
-              <Dropdown
-                isOpen={createmenu}
-                toggle={() => setCreateMenu(!createmenu)}
-                className="d-inline-block"
-              >
-
-               
-              </Dropdown>
-            </div>
           </div>
          
         </div>

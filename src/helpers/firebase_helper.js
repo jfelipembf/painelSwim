@@ -15,7 +15,6 @@ import {
   updateEmail,
   updatePassword,
   updateProfile,
-  deleteUser,
   getAdditionalUserInfo,
 } from "firebase/auth"
 import {

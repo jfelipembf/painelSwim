@@ -85,14 +85,14 @@ export const useGrade = ({ initialDate, initialFilter = "todos", events, onEvent
   const formatDate = (date) => formatDisplayDate(date)
   const isToday = (date) => isDateToday(date)
   const getWeekRangeText = () => formatWeekRange(weekDates, formatDate)
-
   /**
    * Salva avaliações em lote.
    * Aceita o formato com "entries" (vindo do modal) ou um fallback (objectiveId/topicId/... + evaluations).
    */
   const handleSaveEvaluations = useCallback(
     async ({
-      entries,
+      scheduleId,
+      students = [],
       objectiveId,
       topicId,
       topicKey,
@@ -100,7 +100,7 @@ export const useGrade = ({ initialDate, initialFilter = "todos", events, onEvent
       topic,
       levels,
       evaluations,
-      students,
+      entries,
       event,
       evaluationPeriod,
     }) => {
@@ -109,8 +109,9 @@ export const useGrade = ({ initialDate, initialFilter = "todos", events, onEvent
         return
       }
 
-      const scheduleId = event?.scheduleId || event?.id || event?.meta?.scheduleId
-      if (!scheduleId) {
+      const resolvedScheduleId =
+        scheduleId || event?.scheduleId || event?.id || event?.meta?.scheduleId
+      if (!resolvedScheduleId) {
         toast.error("Não foi possível identificar a turma selecionada.")
         return
       }
@@ -126,8 +127,11 @@ export const useGrade = ({ initialDate, initialFilter = "todos", events, onEvent
           }
         : null
 
-      const evaluationEntries =
-        Array.isArray(entries) && entries.length ? entries : fallbackEntry ? [fallbackEntry] : []
+      const evaluationEntries = Array.isArray(entries) && entries.length
+        ? entries
+        : fallbackEntry
+        ? [fallbackEntry]
+        : []
 
       if (!evaluationEntries.length) {
         toast.info("Nenhuma avaliação selecionada para salvar.")
@@ -252,7 +256,7 @@ export const useGrade = ({ initialDate, initialFilter = "todos", events, onEvent
               academyId: enrollment?.academyId || event?.academyId || academyId || null,
               activityId: event?.activityId || enrollment?.scheduleSnapshot?.activityId || null,
               activityName: event?.activityName || event?.activitySnapshot?.name || "",
-              scheduleId,
+              scheduleId: resolvedScheduleId,
               enrollmentId,
               clientId,
               studentId: student.id || null,
@@ -392,7 +396,7 @@ export const useGrade = ({ initialDate, initialFilter = "todos", events, onEvent
         setSavingEvaluations(false)
       }
     },
-    [academyId, activePeriod, closeModal, user]
+    [academyId, activePeriod, user]
   )
 
   return {

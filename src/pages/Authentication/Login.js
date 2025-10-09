@@ -36,7 +36,7 @@ const Login = () => {
     onSubmit: async (values) => {
       try {
         await login(values)
-        navigate("/dashboard")
+        navigate("/tasks")
       } catch (err) {
         // erro tratado pelo contexto, apenas evita quebra da promise
       }

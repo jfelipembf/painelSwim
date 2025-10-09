@@ -919,10 +919,6 @@ export const useGradeEventModalLogic = ({ event, isOpen, onSave, toggle }) => {
 
       setWhatsAppQueue(queue)
       setSendingWhatsApp({})
-
-      if (Object.keys(queue).length > 0) {
-        toast.info("Use o ícone do WhatsApp ao lado do aluno para enviar o resultado.")
-      }
     } catch (error) {
       console.error("handleSaveClick", error)
     }

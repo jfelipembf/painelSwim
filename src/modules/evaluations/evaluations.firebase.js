@@ -9,7 +9,6 @@ import {
   where,
   writeBatch,
   getDoc,
-  setDoc,
 } from "firebase/firestore"
 
 import { getFirebaseBackend } from "../../helpers/firebase_helper"

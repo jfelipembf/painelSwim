@@ -15,9 +15,9 @@ import {
   Label,
   Alert,
 } from "reactstrap"
+import WhatsAppMessageCard from "../../../components/Grade/WhatsAppMessageCard"
 
 import { useGradeEventModalLogic } from "../../../hooks/grade/useGradeEventModalLogic"
-import WhatsAppMessageCard from "../../../components/Grade/WhatsAppMessageCard"
 
 const GradeEventModal = ({
   isOpen,
@@ -69,29 +69,14 @@ const GradeEventModal = ({
     ? `Próximo período: ${new Date(nextEvaluationPeriod.startDate).toLocaleDateString("pt-BR")} a ${new Date(nextEvaluationPeriod.endDate).toLocaleDateString("pt-BR")}.`
     : "Nenhum próximo período configurado."
 
+  const accentDotStyle = {
+    ...(accentStyle?.background ? { background: accentStyle.background } : {}),
+  }
+
   return (
     <Modal isOpen={isOpen} toggle={toggle} size="lg" centered contentClassName="grade-event-modal">
       <ModalHeader toggle={toggle} className="border-0 pb-0">
-        <div className="grade-event-modal__head">
-          <div className={`grade-event-modal__accent ${accentClass}`} style={accentStyle} />
-          <div className="grade-event-modal__head-content">
-            <h4 className="grade-event-modal__title mb-1">{displayTitle}</h4>
-            <div className="grade-event-modal__meta">
-              {event?.time && (
-                <span className="meta-item">
-                  <i className="mdi mdi-clock-outline" />
-                  {event.time}
-                </span>
-              )}
-              {capacityLabel && (
-                <span className="meta-item">
-                  <i className="mdi mdi-account-group-outline" />
-                  {capacityLabel}
-                </span>
-              )}
-            </div>
-          </div>
-        </div>
+        <h4 className="mb-0">Avaliação dos alunos</h4>
       </ModalHeader>
       <ModalBody>
         {event && (
@@ -103,29 +88,36 @@ const GradeEventModal = ({
                 <div className="mt-2 text-muted small">{nextPeriodMessage}</div>
               </Alert>
             ) : null}
-            <Row className="g-3 mb-4">
-              <Col md={6}>
-                <div className="mb-3">
-                  <Label className="form-label fw-semibold">Professor</Label>
-                  <p className="mb-0">{event.teacher || "Não informado"}</p>
+            <Row className="g-2 mb-3 align-items-center">
+              <Col md={4} sm={6} xs={12}>
+                <div className="d-flex align-items-center gap-3 mb-2">
+                  <span
+                    className={`rounded-circle flex-shrink-0 ${accentClass}`}
+                    style={{ width: 36, height: 36, ...accentDotStyle }}
+                  />
+                  <div className="d-flex flex-column">
+                    <span className="fw-semibold text-dark">{displayTitle}</span>
+                    <span className="small text-muted">
+                      {event?.time || "—"}
+                      {capacityLabel ? ` · ${capacityLabel}` : ""}
+                    </span>
+                  </div>
                 </div>
               </Col>
-              <Col md={6}>
-                <div className="mb-3">
-                  <Label className="form-label fw-semibold">Área/Local</Label>
-                  <p className="mb-0">{event.areaName || event.location || "Não informado"}</p>
+              <Col md={4} sm={6} xs={12}>
+                <div className="d-flex flex-column small text-uppercase text-muted mb-2">
+                  <span>Professor</span>
+                  <span className="fs-6 text-dark text-uppercase fw-semibold mt-1">
+                    {event.teacher || "Não informado"}
+                  </span>
                 </div>
               </Col>
-              <Col md={6}>
-                <div className="mb-3">
-                  <Label className="form-label fw-semibold">Horário</Label>
-                  <p className="mb-0">{event.time || "Não informado"}</p>
-                </div>
-              </Col>
-              <Col md={6}>
-                <div className="mb-3">
-                  <Label className="form-label fw-semibold">Capacidade</Label>
-                  <p className="mb-0">{capacityLabel || "Não informado"}</p>
+              <Col md={4} sm={6} xs={12}>
+                <div className="d-flex flex-column small text-uppercase text-muted mb-2">
+                  <span>Área/Local</span>
+                  <span className="fs-6 text-dark fw-semibold mt-1">
+                    {event.areaName || event.location || "Não informado"}
+                  </span>
                 </div>
               </Col>
             </Row>

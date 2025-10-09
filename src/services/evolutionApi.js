@@ -46,14 +46,10 @@ export const sendWhatsAppText = async ({ number, text }) => {
 export const testEvolutionWhatsApp = async () => {
   const number = "5579999371622"
   const text = `Mensagem de teste enviada via Evolution API em ${new Date().toLocaleString("pt-BR")}`
-
-  console.log("[Evolution Test] Enviando mensagem de teste", { number, text })
   try {
     const result = await sendWhatsAppText({ number, text })
-    console.log("[Evolution Test] Mensagem enviada com sucesso", result)
     return result
   } catch (error) {
-    console.error("[Evolution Test] Falha ao enviar mensagem", error)
     throw error
   }
 }

@@ -24,9 +24,9 @@ const Navbar = props => {
               id="topnav-menu-content"
             >
               <ul className="navbar-nav">
-                <li className="nav-item">
-                  <Link to="/dashboard" className="nav-link">
-                    <i className="ti-dashboard"></i> {props.t("Dashboard")} {props.menuOpen}
+              <li className="nav-item">
+                  <Link to="/tasks" className="nav-link">
+                    <i className="ti-check-box"></i> Tarefas
                   </Link>
                 </li>
 
@@ -63,12 +63,6 @@ const Navbar = props => {
                 <li className="nav-item">
                   <Link to="/areas" className="nav-link">
                     <i className="ti-home"></i> Áreas
-                  </Link>
-                </li>
-
-                <li className="nav-item">
-                  <Link to="/tasks" className="nav-link">
-                    <i className="ti-check-box"></i> Tarefas
                   </Link>
                 </li>
 

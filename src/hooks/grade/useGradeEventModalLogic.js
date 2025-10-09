@@ -1,11 +1,42 @@
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "react-toastify"
 
-import { useActivities, useEvaluationPeriods } from "../../contexts"
-import { useEvaluationsData } from "../../modules/evaluations"
+import { useActivities, useClients, useEnrollments, useEvaluationPeriods } from "../../contexts"
+import {
+  useEvaluationsData,
+  buildEvaluationWhatsAppMessage,
+  buildEvaluationWhatsAppMessageStructure,
+} from "../../modules/evaluations"
 import { DEFAULT_EVALUATION_LEVELS } from "../../constants/evaluationLevels"
+import { sendWhatsAppText } from "../../services/evolutionApi"
 
 const toStr = (value) => (value === undefined || value === null ? "" : String(value))
+const toDigits = (value) => (value ? String(value).replace(/\D/g, "") : "")
+const pickValidPhone = (candidates = []) => candidates.find((item) => toDigits(item).length >= 10) || ""
+
+const resolvePreferredPhone = (student = {}) => {
+  if (!student) return ""
+
+  const enrollment = student.enrollment || {}
+  const enrollmentClient = enrollment.client || {}
+  const enrollmentResponsible = enrollment.responsible || {}
+  const contacts = student.contacts || {}
+
+  return pickValidPhone([
+    student.whatsapp,
+    student.phone,
+    student.contactPhone,
+    contacts.whatsapp,
+    contacts.phone,
+    enrollment.whatsapp,
+    enrollment.phone,
+    enrollmentClient.whatsapp,
+    enrollmentClient.phone,
+    enrollmentResponsible.whatsapp,
+    enrollmentResponsible.phone,
+    student.guardianPhone,
+  ])
+}
 
 const normalizeObjectives = (rawList) => {
   const list = Array.isArray(rawList) ? rawList : []
@@ -66,6 +97,84 @@ const mergeObjectiveBuckets = (...buckets) => {
   return Array.from(objectiveMap.values())
 }
 
+const mergeObjectivesWithEvaluations = (baseObjectives = [], evaluatedObjectives = []) => {
+  const baseList = Array.isArray(baseObjectives) ? baseObjectives : []
+  const evaluatedList = Array.isArray(evaluatedObjectives) ? evaluatedObjectives : []
+
+  const evaluatedMap = new Map()
+  evaluatedList.forEach((objective) => {
+    const objectiveKey = toStr(objective?.id || objective?.key)
+    if (!objectiveKey) return
+    evaluatedMap.set(objectiveKey, objective)
+  })
+
+  const merged = baseList.map((objective) => {
+    const objectiveKey = toStr(objective?.id)
+    const evaluatedObjective = evaluatedMap.get(objectiveKey)
+
+    const baseTopics = Array.isArray(objective?.topics) ? objective.topics : []
+    const evaluatedTopicMap = new Map()
+    if (evaluatedObjective?.topics) {
+      evaluatedObjective.topics.forEach((topic) => {
+        const topicKey = toStr(topic?.id || topic?.key)
+        if (!topicKey) return
+        evaluatedTopicMap.set(topicKey, topic)
+      })
+    }
+
+    const topics = baseTopics.map((topic) => {
+      const topicKey = toStr(topic?.id || topic?.key)
+      const evaluatedTopic = topicKey ? evaluatedTopicMap.get(topicKey) : null
+      const resultLabel = evaluatedTopic?.result?.label || evaluatedTopic?.resultLabel || "Não avaliado"
+      const resolvedResult = evaluatedTopic?.result
+        ? { ...evaluatedTopic.result }
+        : { label: resultLabel, value: evaluatedTopic?.result?.value ?? 0 }
+
+      return {
+        id: topic?.id,
+        key: topic?.key || topic?.id,
+        name: topic?.name || "Tópico",
+        result: resolvedResult,
+        resultLabel,
+      }
+    })
+
+    return {
+      id: objectiveKey,
+      name: objective?.name || "Objetivo",
+      topics,
+    }
+  })
+
+  evaluatedList.forEach((objective) => {
+    const objectiveKey = toStr(objective?.id || objective?.key)
+    if (!objectiveKey) return
+    const alreadyIncluded = merged.some((item) => toStr(item.id) === objectiveKey)
+    if (alreadyIncluded) return
+
+    const topics = Array.isArray(objective?.topics)
+      ? objective.topics.map((topic) => {
+          const resultLabel = topic?.result?.label || topic?.resultLabel || "Não avaliado"
+          return {
+            id: topic?.id,
+            key: topic?.key || topic?.id,
+            name: topic?.name || "Tópico",
+            result: topic?.result || { label: resultLabel, value: topic?.result?.value ?? 0 },
+            resultLabel,
+          }
+        })
+      : []
+
+    merged.push({
+      id: objectiveKey,
+      name: objective?.name || "Objetivo",
+      topics,
+    })
+  })
+
+  return merged
+}
+
 const stripMetaKeys = (record) => {
   if (!record || typeof record !== "object") return {}
   return Object.entries(record).reduce((acc, [key, value]) => {
@@ -106,10 +215,14 @@ const cloneLastEvaluations = (value = {}) => {
 export const useGradeEventModalLogic = ({ event, isOpen, onSave, toggle }) => {
   const { activities } = useActivities()
   const { checkEvaluationAccess, nextPeriod } = useEvaluationPeriods()
+  const { clients } = useClients()
+  const { enrollments } = useEnrollments()
 
   const dynamicEvaluationLevels = DEFAULT_EVALUATION_LEVELS
   const levelsLoading = false
   const defaultLevelId = "level-na"
+
+  const previousScheduleIdRef = useRef(null)
 
   const activityId = useMemo(
     () =>
@@ -152,21 +265,80 @@ export const useGradeEventModalLogic = ({ event, isOpen, onSave, toggle }) => {
     return mergeObjectiveBuckets(fromEvent, fromSnapshot, fromContext)
   }, [activityFromContext, event])
 
-  const students = useMemo(
-    () =>
-      (event?.students || []).map((student, idx) => ({
-        id: toStr(student.id || student.studentId || student.enrollmentId || idx),
-        enrollmentId: toStr(
-          student.enrollmentId || student.enrollment?.id || student.id || idx
-        ),
+  const students = useMemo(() => {
+    const enrollmentMap = new Map()
+    const clientMap = new Map()
+
+    if (Array.isArray(enrollments)) {
+      enrollments.forEach((enrollment) => {
+        if (!enrollment?.id) return
+        enrollmentMap.set(toStr(enrollment.id), enrollment)
+      })
+    }
+
+    if (Array.isArray(clients)) {
+      clients.forEach((client) => {
+        if (!client?.id) return
+        clientMap.set(toStr(client.id), client)
+      })
+    }
+
+    return (event?.students || []).map((student, idx) => {
+      const inferredStudentId = toStr(student.id || student.studentId || idx)
+      const inferredEnrollmentId = toStr(
+        student.enrollmentId || student.enrollment?.id || student.id || idx
+      )
+
+      const enrollmentSnapshot = enrollmentMap.get(inferredEnrollmentId) || student.enrollment || null
+      const clientSnapshot = clientMap.get(toStr(enrollmentSnapshot?.clientId || student.clientId)) || student.client || enrollmentSnapshot?.client || null
+      const responsibleSnapshot =
+        enrollmentSnapshot?.responsible || clientSnapshot?.responsible || student.responsible || null
+
+      const phoneCandidates = [
+        student.whatsapp,
+        student.phone,
+        student.contactPhone,
+        student.guardianPhone,
+        student.contacts?.whatsapp,
+        student.contacts?.phone,
+        enrollmentSnapshot?.whatsapp,
+        enrollmentSnapshot?.phone,
+        enrollmentSnapshot?.contactPhone,
+        clientSnapshot?.whatsapp,
+        clientSnapshot?.phone,
+        clientSnapshot?.contactPhone,
+        clientSnapshot?.phones?.whatsapp,
+        clientSnapshot?.phones?.phone,
+        responsibleSnapshot?.whatsapp,
+        responsibleSnapshot?.phone,
+        responsibleSnapshot?.contactPhone,
+      ].filter(Boolean)
+
+      const resolvedWhatsapp = pickValidPhone(phoneCandidates)
+
+      return {
+        id: inferredStudentId,
+        enrollmentId: inferredEnrollmentId,
         name: student.name || student.studentName || student.fullName || "Aluno",
         stage: student.stage || student.level || "",
-        avatar: student.avatar || student.photoUrl || "",
+        avatar: student.avatar || student.photoUrl || clientSnapshot?.photoUrl || "",
+        whatsapp: resolvedWhatsapp,
+        phone: student.phone || enrollmentSnapshot?.phone || clientSnapshot?.phone || "",
+        contactPhone: student.contactPhone || enrollmentSnapshot?.contactPhone || clientSnapshot?.contactPhone || "",
+        guardianPhone:
+          student.guardianPhone ||
+          enrollmentSnapshot?.guardianPhone ||
+          clientSnapshot?.guardianPhone ||
+          responsibleSnapshot?.phone ||
+          "",
+        contacts: student.contacts || clientSnapshot?.contacts || {},
         lastEvaluations: student.lastEvaluations || {},
-        enrollment: student.enrollment || null,
-      })),
-    [event]
-  )
+        enrollment: enrollmentSnapshot,
+        client: clientSnapshot,
+        responsible: responsibleSnapshot,
+      }
+    })
+  }, [clients, enrollments, event?.students])
 
   const capacityLabel = useMemo(() => {
     const c = event?.capacity
@@ -179,6 +351,8 @@ export const useGradeEventModalLogic = ({ event, isOpen, onSave, toggle }) => {
   const [evaluations, setEvaluations] = useState({})
   const [draftEvaluations, setDraftEvaluations] = useState({})
   const [evaluationAccess, setEvaluationAccess] = useState({ allowed: true, mode: "update", period: null, reason: "" })
+  const [whatsAppQueue, setWhatsAppQueue] = useState({})
+  const [sendingWhatsApp, setSendingWhatsApp] = useState({})
 
   const currentTopicKey = useMemo(
     () => (selectedTopic ? selectedTopic : "__default__"),
@@ -196,33 +370,151 @@ export const useGradeEventModalLogic = ({ event, isOpen, onSave, toggle }) => {
   }, [checkEvaluationAccess, isOpen])
 
   useEffect(() => {
+    const scheduleKey = toStr(event?.scheduleId || event?.id || event?.meta?.scheduleId || "")
+    const isSameSchedule = scheduleKey && scheduleKey === previousScheduleIdRef.current
+
     if (!event || objectives.length === 0) {
       setSelectedObjective("")
       setSelectedTopic("")
       setEvaluations({})
       setDraftEvaluations({})
+      setWhatsAppQueue({})
+      setSendingWhatsApp({})
+      previousScheduleIdRef.current = scheduleKey || null
       return
     }
 
-    const defaultObjectiveId = objectives[0]?.id || ""
-    const defaultTopicId = objectives[0]?.topics?.[0]?.id || ""
+    if (!isSameSchedule) {
+      const defaultObjectiveId = objectives[0]?.id || ""
+      const defaultTopicId = objectives[0]?.topics?.[0]?.id || ""
 
-    setSelectedObjective(defaultObjectiveId)
-    setSelectedTopic(defaultTopicId)
-    setEvaluations({})
-    setDraftEvaluations({})
+      setSelectedObjective(defaultObjectiveId)
+      setSelectedTopic(defaultTopicId)
+      setEvaluations({})
+      setDraftEvaluations({})
+      setWhatsAppQueue({})
+      setSendingWhatsApp({})
+    }
+
+    previousScheduleIdRef.current = scheduleKey || null
   }, [event, objectives])
 
-  const studentEnrollmentMap = useMemo(
-    () =>
-      students.reduce((acc, student) => {
-        const studentId = student?.id
-        if (!studentId) return acc
-        const enrollmentId = student?.enrollmentId ? toStr(student.enrollmentId) : null
-        acc[studentId] = enrollmentId
+  useEffect(() => {
+    if (!isOpen) {
+      setWhatsAppQueue({})
+      setSendingWhatsApp({})
+    }
+  }, [isOpen])
+
+  const studentEnrollmentMap = useMemo(() => {
+    return students.reduce((acc, student) => {
+      const studentId = student?.id
+      if (!studentId) return acc
+      const enrollmentId = student?.enrollmentId ? toStr(student.enrollmentId) : null
+      acc[studentId] = enrollmentId
+      return acc
+    }, {})
+  }, [students])
+
+  const studentLookupMap = useMemo(() => {
+    const map = {}
+    students.forEach((student) => {
+      if (!student) return
+      const studentIdKey = toStr(student.id)
+      if (studentIdKey) map[studentIdKey] = student
+
+      const enrollmentIdKey = toStr(student.enrollmentId || student.enrollment?.id)
+      if (enrollmentIdKey) map[enrollmentIdKey] = student
+    })
+    return map
+  }, [students])
+
+  const buildWhatsAppQueue = useCallback(
+    (payloads = []) => {
+      if (!Array.isArray(payloads) || payloads.length === 0) return {}
+
+      return payloads.reduce((acc, payload) => {
+        const studentIdKey = toStr(payload?.studentId || payload?.clientId)
+        const enrollmentIdKey = toStr(payload?.enrollmentId)
+        if (!studentIdKey && !enrollmentIdKey) return acc
+
+        const lookupKey = studentIdKey || enrollmentIdKey
+        const snapshot = studentLookupMap[lookupKey]
+        const studentSnapshot = payload?.studentSnapshot || snapshot || null
+        const enrollmentSnapshot =
+          payload?.enrollmentSnapshot || studentSnapshot?.enrollment || snapshot?.enrollment || null
+
+        const phoneCandidates = [
+          payload?.student?.whatsapp,
+          payload?.student?.phone,
+          payload?.student?.contactPhone,
+          payload?.student?.guardianPhone,
+          payload?.student?.contacts?.whatsapp,
+          payload?.student?.contacts?.phone,
+        ]
+
+        if (studentSnapshot) {
+          phoneCandidates.push(
+            studentSnapshot.whatsapp,
+            studentSnapshot.phone,
+            studentSnapshot.contactPhone,
+            studentSnapshot.guardianPhone,
+            studentSnapshot.contacts?.whatsapp,
+            studentSnapshot.contacts?.phone
+          )
+        }
+
+        if (enrollmentSnapshot) {
+          phoneCandidates.push(
+            enrollmentSnapshot.whatsapp,
+            enrollmentSnapshot.phone,
+            enrollmentSnapshot.client?.whatsapp,
+            enrollmentSnapshot.client?.phone,
+            enrollmentSnapshot.responsible?.whatsapp,
+            enrollmentSnapshot.responsible?.phone
+          )
+        }
+
+        if (snapshot) {
+          phoneCandidates.push(
+            snapshot.whatsapp,
+            snapshot.phone,
+            snapshot.contactPhone,
+            snapshot.guardianPhone,
+            snapshot.contacts?.whatsapp,
+            snapshot.contacts?.phone
+          )
+        }
+
+        const resolvedPhone = pickValidPhone(phoneCandidates) || resolvePreferredPhone(snapshot)
+
+        const mergedObjectives = mergeObjectivesWithEvaluations(objectives, payload?.objectives)
+
+        const messagePayload = {
+          studentName: payload?.studentName,
+          className: payload?.activityName,
+          evaluatedAt: payload?.evaluatedAt,
+          objectives: mergedObjectives,
+        }
+
+        const messageStructure = buildEvaluationWhatsAppMessageStructure(messagePayload)
+        const message = buildEvaluationWhatsAppMessage(messagePayload)
+
+        const queueEntry = {
+          number: resolvedPhone || "",
+          message,
+          status: resolvedPhone ? "pending" : "missing_phone",
+          lastError: resolvedPhone ? null : "Aluno sem telefone válido para WhatsApp.",
+          structure: messageStructure,
+        }
+
+        if (studentIdKey) acc[studentIdKey] = queueEntry
+        if (enrollmentIdKey) acc[enrollmentIdKey] = queueEntry
+
         return acc
-      }, {}),
-    [students]
+      }, {})
+    },
+    [objectives, studentLookupMap]
   )
 
   const activeScheduleId = useMemo(
@@ -579,7 +871,7 @@ export const useGradeEventModalLogic = ({ event, isOpen, onSave, toggle }) => {
     [objectives]
   )
 
-  const handleSaveClick = useCallback(() => {
+  const handleSaveClick = useCallback(async () => {
     if (!evaluationAccess?.allowed) {
       toast.warn(evaluationAccess?.reason || "Este evento está fora do período de avaliação configurado.")
       return
@@ -608,16 +900,35 @@ export const useGradeEventModalLogic = ({ event, isOpen, onSave, toggle }) => {
       return
     }
 
-    onSave({
-      entries,
-      levels: dynamicEvaluationLevels,
-      students: displayStudents,
-      event,
-      evaluationPeriod: evaluationAccess?.period || null,
-    })
+    try {
+      const maybeResult = onSave({
+        entries,
+        levels: dynamicEvaluationLevels,
+        students: displayStudents,
+        event,
+        evaluationPeriod: evaluationAccess?.period || null,
+      })
+
+      const resolvedResult =
+        maybeResult && typeof maybeResult.then === "function" ? await maybeResult : maybeResult
+
+      const payloads = Array.isArray(resolvedResult?.evaluationsPayload)
+        ? resolvedResult.evaluationsPayload
+        : []
+      const queue = buildWhatsAppQueue(payloads)
+
+      setWhatsAppQueue(queue)
+      setSendingWhatsApp({})
+
+      if (Object.keys(queue).length > 0) {
+        toast.info("Use o ícone do WhatsApp ao lado do aluno para enviar o resultado.")
+      }
+    } catch (error) {
+      console.error("handleSaveClick", error)
+    }
   }, [
+    evaluationAccess,
     onSave,
-    toggle,
     selectedObjective,
     draftEvaluations,
     currentTopicKey,
@@ -626,20 +937,72 @@ export const useGradeEventModalLogic = ({ event, isOpen, onSave, toggle }) => {
     dynamicEvaluationLevels,
     displayStudents,
     event,
-    evaluationAccess,
+    buildWhatsAppQueue,
+    toggle,
   ])
 
-  const displayTitle = useMemo(() => {
-    const activityName = (
-      event?.activityName || event?.activitySnapshot?.name || activityFromContext?.name || ""
+  const handleSendEvaluationWhatsApp = useCallback(async (studentId) => {
+    const studentKey = toStr(studentId)
+    const queueEntry = whatsAppQueue[studentKey]
+    if (!queueEntry) {
+      toast.warn("Nenhuma mensagem pronta para este aluno.")
+      return
+    }
+
+    if (!queueEntry.number) {
+      toast.warn("Aluno sem telefone válido para WhatsApp.")
+      return
+    }
+
+    try {
+      setSendingWhatsApp((prev) => ({ ...prev, [studentKey]: true }))
+      await sendWhatsAppText({ number: queueEntry.number, text: queueEntry.message })
+      toast.success("Mensagem enviada pelo WhatsApp!")
+
+      setWhatsAppQueue((prev) => {
+        const current = prev[studentKey]
+        if (!current) return prev
+        return {
+          ...prev,
+          [studentKey]: {
+            ...current,
+            status: "sent",
+            sentAt: new Date().toISOString(),
+            lastError: null,
+          },
+        }
+      })
+    } catch (error) {
+      console.error("send evaluation whatsapp", error)
+      toast.error("Falha ao enviar mensagem pelo WhatsApp.")
+
+      setWhatsAppQueue((prev) => {
+        const current = prev[studentKey]
+        if (!current) return prev
+        return {
+          ...prev,
+          [studentKey]: {
+            ...current,
+            status: "error",
+            lastError: error?.message || "Erro desconhecido",
+          },
+        }
+      })
+    } finally {
+      setSendingWhatsApp((prev) => ({ ...prev, [studentKey]: false }))
+    }
+  }, [whatsAppQueue])
+
+  const eventDisplayTitle = useMemo(() => {
+    const activityName = toStr(
+      event?.activityName ?? event?.activitySnapshot?.name ?? activityFromContext?.name
     ).trim()
-    const title = (event?.title || "").trim()
+    const title = toStr(event?.title).trim()
     return activityName || title || "Turma"
   }, [activityFromContext, event])
 
   const getStudentLastEvaluationLabel = useCallback(
     (student) => {
-      if (!student) return null
       const last =
         student.lastEvaluations?.[selectedObjective]?.[currentTopicKey] ||
         student.lastEvaluations?.[selectedObjective]?.__default__
@@ -668,7 +1031,7 @@ export const useGradeEventModalLogic = ({ event, isOpen, onSave, toggle }) => {
     accentClass,
     accentStyle,
     capacityLabel,
-    displayTitle,
+    displayTitle: eventDisplayTitle,
     objectives,
     selectedObjective,
     handleObjectiveChange,
@@ -692,5 +1055,8 @@ export const useGradeEventModalLogic = ({ event, isOpen, onSave, toggle }) => {
     getStudentLastEvaluationLabel,
     evaluationAccess,
     nextEvaluationPeriod: nextPeriod,
+    whatsAppQueue,
+    sendingWhatsApp,
+    handleSendEvaluationWhatsApp,
   }
 }

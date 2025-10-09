@@ -20,6 +20,19 @@ import {
 import { setBreadcrumbItems } from "../../store/actions"
 import { useStaff } from "../../contexts"
 import { StaffRole, StaffStatus, DEFAULT_STAFF_PASSWORD } from "../../modules/staff"
+import {
+  formatPhoneDisplay,
+  normalizePhoneDigits,
+  toEvolutionPhone,
+} from "../../utils/phone"
+
+const stripInternationalPrefix = (value) => {
+  const digits = normalizePhoneDigits(value)
+  if (digits.startsWith("55") && digits.length > 11) {
+    return digits.slice(2)
+  }
+  return digits
+}
 
 const initialForm = {
   firstName: "",
@@ -53,19 +66,18 @@ const statusOptions = [
   StaffStatus.INACTIVE,
   StaffStatus.PENDING,
 ]
-
 const NewStaff = ({ setBreadcrumbItems }) => {
   const { id } = useParams()
   const navigate = useNavigate()
   const isEditing = Boolean(id)
 
-  const { staff, loading, createStaff, updateStaff, updateStaffPassword, DEFAULT_STAFF_PASSWORD: CONTEXT_DEFAULT_PASSWORD } = useStaff()
-
+  const { staff, loading, createStaff, updateStaff, updateStaffPassword } = useStaff()
   const [formData, setFormData] = useState(initialForm)
   const [previewUrl, setPreviewUrl] = useState("")
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState(null)
   const [submitSuccess, setSubmitSuccess] = useState(null)
+
 
   const currentStaff = useMemo(() => staff.find(member => member.id === id), [staff, id])
 
@@ -86,7 +98,7 @@ const NewStaff = ({ setBreadcrumbItems }) => {
         gender: currentStaff.gender || "",
         birthDate: currentStaff.birthDate ? currentStaff.birthDate.toISOString().slice(0, 10) : "",
         email: currentStaff.email || "",
-        phone: currentStaff.phone || "",
+        phone: stripInternationalPrefix(currentStaff.phone || ""),
         role: currentStaff.role || "",
         status: currentStaff.status || StaffStatus.ACTIVE,
         hireDate: currentStaff.hireDate ? currentStaff.hireDate.toISOString().slice(0, 10) : "",
@@ -103,10 +115,15 @@ const NewStaff = ({ setBreadcrumbItems }) => {
   }, [isEditing, currentStaff])
 
   const handleFieldChange = (field, value) => {
-    setFormData(prev => ({
+    setFormData((prev) => ({
       ...prev,
       [field]: value,
     }))
+  }
+
+  const handlePhoneChange = (value) => {
+    const digits = normalizePhoneDigits(value).slice(0, 11)
+    handleFieldChange("phone", digits)
   }
 
   const handlePhotoChange = (event) => {
@@ -152,6 +169,7 @@ const NewStaff = ({ setBreadcrumbItems }) => {
         const { newPassword, confirmPassword, password, ...rest } = formData
         const updatePayload = {
           ...rest,
+          phone: toEvolutionPhone(rest.phone),
           specialties,
         }
 
@@ -176,6 +194,7 @@ const NewStaff = ({ setBreadcrumbItems }) => {
 
         const createPayload = {
           ...rest,
+          phone: toEvolutionPhone(rest.phone),
           password: rest.password?.trim() || DEFAULT_STAFF_PASSWORD,
           specialties,
         }
@@ -335,8 +354,8 @@ const NewStaff = ({ setBreadcrumbItems }) => {
                             <Label for="phone">Telefone</Label>
                             <Input
                               id="phone"
-                              value={formData.phone}
-                              onChange={(e) => handleFieldChange("phone", e.target.value)}
+                              value={formatPhoneDisplay(formData.phone)}
+                              onChange={(e) => handlePhoneChange(e.target.value)}
                               placeholder="(11) 99999-9999"
                             />
                           </FormGroup>

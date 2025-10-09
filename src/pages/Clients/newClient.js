@@ -20,6 +20,11 @@ import { setBreadcrumbItems } from "../../store/actions"
 import { useClients } from "../../contexts"
 import { GENDER_OPTIONS, GENDERS } from "../../constants/gender"
 import { STATUS_OPTIONS, STATUS } from "../../constants/status"
+import {
+  formatPhoneDisplay,
+  normalizePhoneDigits,
+  toEvolutionPhone,
+} from "../../utils/phone"
 
 const NewClient = ({ setBreadcrumbItems }) => {
   document.title = "Novo Cliente | Painel Swim"
@@ -70,14 +75,19 @@ const NewClient = ({ setBreadcrumbItems }) => {
 
   const handleInputChange = (e) => {
     const { name, value } = e.target
-    setFormData(prev => ({
+
+    const normalizedValue =
+      name === "telefone" || name === "telefoneResponsavel"
+        ? normalizePhoneDigits(value).slice(0, 11)
+        : value
+
+    setFormData((prev) => ({
       ...prev,
-      [name]: value
+      [name]: normalizedValue,
     }))
     if (submitError) setSubmitError("")
     if (submitSuccess) setSubmitSuccess("")
   }
-
   const disableSubmit = saving || clientsLoading
 
   return (
@@ -238,7 +248,7 @@ const NewClient = ({ setBreadcrumbItems }) => {
                               id="telefone"
                               name="telefone"
                               placeholder="(11) 99999-9999"
-                              value={formData.telefone}
+                              value={formatPhoneDisplay(formData.telefone)}
                               onChange={handleInputChange}
                             />
                           </FormGroup>
@@ -349,7 +359,7 @@ const NewClient = ({ setBreadcrumbItems }) => {
                               id="telefoneResponsavel"
                               name="telefoneResponsavel"
                               placeholder="(11) 99999-9999"
-                              value={formData.telefoneResponsavel}
+                              value={formatPhoneDisplay(formData.telefoneResponsavel)}
                               onChange={handleInputChange}
                             />
                           </FormGroup>
@@ -419,7 +429,7 @@ const NewClient = ({ setBreadcrumbItems }) => {
                         firstName: formData.nome.trim(),
                         lastName: formData.sobrenome.trim(),
                         email: formData.email.trim(),
-                        phone: formData.telefone.trim(),
+                        phone: toEvolutionPhone(formData.telefone),
                         birthDate: formData.dataNascimento ? new Date(formData.dataNascimento) : null,
                         status: formData.status,
                         gender: formData.sexo,
@@ -433,7 +443,7 @@ const NewClient = ({ setBreadcrumbItems }) => {
                         },
                         responsavel: {
                           nome: formData.responsavel,
-                          telefone: formData.telefoneResponsavel,
+                          telefone: toEvolutionPhone(formData.telefoneResponsavel),
                         },
                         informacoesSaude: formData.informacoesSaude,
                         photoFile: formData.fotoFile,

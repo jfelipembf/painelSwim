@@ -18,6 +18,7 @@ import {
 import WhatsAppMessageCard from "../../../components/Grade/WhatsAppMessageCard"
 
 import { useGradeEventModalLogic } from "../../../hooks/grade/useGradeEventModalLogic"
+import WhatsAppMessageCard from "../../../components/Grade/WhatsAppMessageCard"
 
 const GradeEventModal = ({
   isOpen,

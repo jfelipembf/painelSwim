@@ -1,4 +1,4 @@
-import React from "react"
+import React, { useState } from "react"
 import PropTypes from "prop-types"
 import {
   Modal,
@@ -17,6 +17,7 @@ import {
 } from "reactstrap"
 
 import { useGradeEventModalLogic } from "../../../hooks/grade/useGradeEventModalLogic"
+import WhatsAppMessageCard from "../../../components/Grade/WhatsAppMessageCard"
 
 const GradeEventModal = ({
   isOpen,
@@ -25,6 +26,7 @@ const GradeEventModal = ({
   onSave,
   isSaving = false,
 }) => {
+  const [previewStudentId, setPreviewStudentId] = useState(null)
   const {
     accentClass,
     accentStyle,
@@ -52,7 +54,15 @@ const GradeEventModal = ({
     getStudentLastEvaluationLabel,
     evaluationAccess,
     nextEvaluationPeriod,
+    whatsAppQueue,
+    sendingWhatsApp,
+    handleSendEvaluationWhatsApp,
   } = useGradeEventModalLogic({ event, isOpen, onSave, toggle })
+
+  const previewEntry = previewStudentId ? whatsAppQueue[previewStudentId] : null
+  const previewStudentName = previewStudentId
+    ? displayStudents.find((student) => student.id === previewStudentId)?.name || "Aluno"
+    : null
 
   const evaluationBlocked = !evaluationAccess?.allowed
   const nextPeriodMessage = nextEvaluationPeriod
@@ -199,8 +209,19 @@ const GradeEventModal = ({
                     </td>
                   </tr>
                 ) : (
-                  displayStudents.map((student) => (
-                    <tr key={student.id}>
+                  displayStudents.map((student) => {
+                    const queueEntry = whatsAppQueue[student.id]
+                    const isSent = queueEntry?.status === "sent"
+                    const buttonColor = isSent ? "success" : queueEntry ? "primary" : "light"
+                    const buttonDisabled = !queueEntry || Boolean(sendingWhatsApp[student.id])
+                    const buttonTitle = isSent
+                      ? "Mensagem enviada"
+                      : queueEntry
+                        ? "Enviar resultado pelo WhatsApp"
+                        : "Salve as avaliações para liberar o envio pelo WhatsApp"
+
+                    return (
+                      <tr key={student.id}>
                       <td>
                         <div className="d-flex align-items-center gap-3">
                           <div className="grade-event-modal__student-avatar">
@@ -225,28 +246,79 @@ const GradeEventModal = ({
                           </div>
                         </div>
                       </td>
-                      <td className="text-end" style={{ minWidth: "220px" }}>
-                        <Input
-                          type="select"
-                          value={evaluations[student.id] || defaultLevelId}
-                          onChange={(ev) => handleEvaluationChange(student.id, ev.target.value)}
-                          disabled={levelsLoading || dynamicEvaluationLevels.length === 0 || evaluationBlocked}
-                        >
-                          {dynamicEvaluationLevels.map((level) => (
-                            <option key={level.value || level.id} value={level.value || level.id}>
-                              {level.label}
-                            </option>
-                          ))}
-                        </Input>
+                      <td className="text-end" style={{ minWidth: "260px" }}>
+                        <div className="d-flex align-items-center justify-content-end gap-2">
+                          <Input
+                            type="select"
+                            value={evaluations[student.id] || defaultLevelId}
+                            onChange={(ev) => handleEvaluationChange(student.id, ev.target.value)}
+                            disabled={levelsLoading || dynamicEvaluationLevels.length === 0 || evaluationBlocked}
+                          >
+                            {dynamicEvaluationLevels.map((level) => (
+                              <option key={level.value || level.id} value={level.value || level.id}>
+                                {level.label}
+                              </option>
+                            ))}
+                          </Input>
+
+                          <Button
+                            color="light"
+                            size="sm"
+                            className="d-flex align-items-center"
+                            disabled={!queueEntry}
+                            onClick={() =>
+                              setPreviewStudentId((current) =>
+                                current === student.id ? null : student.id
+                              )
+                            }
+                            title={queueEntry ? "Pré-visualizar mensagem" : "Salve as avaliações"}
+                          >
+                            <i className="mdi mdi-eye-outline" style={{ fontSize: "16px" }} />
+                          </Button>
+
+                          <Button
+                            color={buttonColor}
+                            size="sm"
+                            className="d-flex align-items-center"
+                            disabled={buttonDisabled}
+                            onClick={() => handleSendEvaluationWhatsApp(student.id)}
+                            title={buttonTitle}
+                          >
+                            {sendingWhatsApp[student.id] ? (
+                              <Spinner size="sm" />
+                            ) : (
+                              <i
+                                className={`mdi mdi-whatsapp${buttonDisabled ? " text-muted" : ""}`}
+                                style={{ fontSize: "16px" }}
+                              />
+                            )}
+                          </Button>
+                        </div>
                       </td>
                     </tr>
-                  ))
+                    )
+                  })
                 )}
               </tbody>
             </Table>
-          </>
-        )}
-      </ModalBody>
+
+          {previewEntry ? (
+            <div className="mt-4">
+              <div className="d-flex justify-content-between align-items-center mb-2">
+                <h6 className="mb-0">Prévia da mensagem de WhatsApp</h6>
+                <div>
+                  <small className="text-muted me-3">Aluno: {previewStudentName}</small>
+                  <Button color="link" size="sm" className="p-0" onClick={() => setPreviewStudentId(null)}>
+                    Fechar prévia
+                  </Button>
+                </div>
+              </div>
+              <WhatsAppMessageCard structure={previewEntry.structure} message={previewEntry.message} />
+            </div>
+          ) : null}
+        </>
+      )}
+    </ModalBody>
       <ModalFooter>
         <Button color="light" onClick={toggle}>
           Fechar

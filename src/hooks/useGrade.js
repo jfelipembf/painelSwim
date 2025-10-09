@@ -262,6 +262,8 @@ export const useGrade = ({ initialDate, initialFilter = "todos", events, onEvent
                 name: student.name || student.fullName || student.studentName || "",
                 ...(studentStage ? { stage: studentStage } : {}),
               },
+              studentSnapshot: student ? { ...student } : null,
+              enrollmentSnapshot: enrollment ? { ...enrollment } : null,
               evaluatedAt: now, // manter Date; converteremos para ISO no payload
               evaluatorId: evaluatorSnapshot?.id || null,
               evaluatorName: evaluatorSnapshot?.name || "",
@@ -339,6 +341,8 @@ export const useGrade = ({ initialDate, initialFilter = "todos", events, onEvent
           evaluationPeriodEnd: entry.evaluationPeriodEnd,
           objectives,
           isLatest: true,
+          studentSnapshot: entry.studentSnapshot || null,
+          enrollmentSnapshot: entry.enrollmentSnapshot || null,
         }
       })
 
@@ -380,7 +384,7 @@ export const useGrade = ({ initialDate, initialFilter = "todos", events, onEvent
         })
 
         toast.success("Avaliações registradas com sucesso!")
-        closeModal()
+        return { evaluationsPayload }
       } catch (error) {
         console.error("save evaluations", error)
         toast.error("Não foi possível salvar as avaliações. Tente novamente.")

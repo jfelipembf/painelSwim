@@ -1,0 +1,21 @@
+[Evolution Test] Enviando mensagem {
+  number: '5579999371622',
+  text: 'Mensagem de teste enviada via Evolution API em 09/10/2025, 09:08:04'
+}
+[Evolution Test] Mensagem enviada com sucesso {
+  key: {
+    remoteJid: '557999371622@s.whatsapp.net',
+    fromMe: true,
+    id: '3EB019FE8E6CC615E0503CE3793F0A30E1429B67'
+  },
+  pushName: '',
+  status: 'PENDING',
+  message: {
+    conversation: 'Mensagem de teste enviada via Evolution API em 09/10/2025, 09:08:04'
+  },
+  contextInfo: null,
+  messageType: 'conversation',
+  messageTimestamp: 1760011685,
+  instanceId: '516a733b-03da-4784-a972-eb398c8caf40',
+  source: 'unknown'
+}

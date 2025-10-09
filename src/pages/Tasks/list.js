@@ -23,6 +23,7 @@ import {
   TASK_PRIORITY_BADGES,
   TASK_PRIORITY_LABELS,
   TASK_STATUS_LABELS,
+  TASK_STATUS_BADGES,
 } from "../../modules/tasks"
 import ConfirmDeleteModal from "../../components/Common/ConfirmDeleteModal"
 
@@ -254,9 +255,9 @@ const TasksList = ({ setBreadcrumbItems }) => {
                               )}
                             </td>
                             <td>
-                              <span className="badge bg-light text-dark">
+                              <Badge color={TASK_STATUS_BADGES[task.status] || "secondary"} className="px-3">
                                 {TASK_STATUS_LABELS[task.status] || task.status}
-                              </span>
+                              </Badge>
                             </td>
                             <td>{task.updatedAt ? task.updatedAt.toLocaleDateString("pt-BR") : "—"}</td>
                             <td>

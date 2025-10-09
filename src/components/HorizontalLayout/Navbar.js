@@ -67,12 +67,6 @@ const Navbar = props => {
                 </li>
 
                 <li className="nav-item">
-                  <Link to="/levels" className="nav-link">
-                    <i className="ti-bar-chart"></i> Níveis
-                  </Link>
-                </li>
-
-                <li className="nav-item">
                   <Link to="/tasks" className="nav-link">
                     <i className="ti-check-box"></i> Tarefas
                   </Link>

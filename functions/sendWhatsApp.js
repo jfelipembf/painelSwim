@@ -4,20 +4,14 @@
  */
 
 const {onCall} = require('firebase-functions/v2/https')
-const {defineSecret} = require('firebase-functions/params')
 const logger = require('firebase-functions/logger')
-
-// Definir secrets (migração do functions.config)
-const evolutionApiUrl = defineSecret('EVOLUTION_API_URL')
-const evolutionToken = defineSecret('EVOLUTION_TOKEN')
-const evolutionInstance = defineSecret('EVOLUTION_INSTANCE')
+const functions = require('firebase-functions')
 
 /**
  * Função HTTP Callable para enviar WhatsApp
  */
 exports.sendWhatsApp = onCall({
   region: 'southamerica-east1',
-  secrets: [evolutionApiUrl, evolutionToken, evolutionInstance],
 }, async (request) => {
   const {number, message} = request.data
 
@@ -28,9 +22,11 @@ exports.sendWhatsApp = onCall({
   logger.info('📱 Enviando WhatsApp', {number, messageLength: message.length})
 
   try {
-    const apiUrl = evolutionApiUrl.value() || process.env.EVOLUTION_API_URL || 'https://evo.a2aquatica.com.br'
-    const token = evolutionToken.value() || process.env.EVOLUTION_TOKEN || 'B6D711FCDE4D4FD5936E4F8E5C4E4C0D'
-    const instance = evolutionInstance.value() || process.env.EVOLUTION_INSTANCE || 'a2aquatica'
+    // Usar configuração do Firebase (functions.config)
+    const config = functions.config().evolution || {}
+    const apiUrl = config.api_url || 'https://evo.a2aquatica.com.br'
+    const token = config.token || 'B6D711FCDE4D4FD5936E4F8E5C4E4C0D'
+    const instance = config.instance || 'a2aquatica'
 
     const response = await fetch(`${apiUrl}/message/sendText/${instance}`, {
       method: 'POST',

@@ -19,11 +19,20 @@ export const sendWhatsAppText = async ({ number, text }) => {
     throw new Error("Número de telefone inválido para envio via WhatsApp.")
   }
 
+  console.log('📱 sendWhatsAppText chamado:', { number: normalizedNumber })
+
   try {
     // Tentar usar Cloud Function (produção)
     const firebaseBackend = getFirebaseBackend()
-    if (firebaseBackend && firebaseBackend.app) {
-      const functions = getFunctions(firebaseBackend.app, 'southamerica-east1')
+    console.log('🔥 Firebase Backend:', firebaseBackend)
+    
+    // Verificar se tem o firebaseApp (não app)
+    const app = firebaseBackend?.firebaseApp || firebaseBackend?.app
+    console.log('📱 Firebase App:', app)
+    
+    if (app) {
+      console.log('☁️ Chamando Cloud Function sendWhatsApp...')
+      const functions = getFunctions(app, 'southamerica-east1')
       const sendWhatsApp = httpsCallable(functions, 'sendWhatsApp')
       
       const result = await sendWhatsApp({
@@ -31,15 +40,17 @@ export const sendWhatsAppText = async ({ number, text }) => {
         message: text
       })
       
+      console.log('✅ WhatsApp enviado via Cloud Function:', result.data)
       return result.data
     }
   } catch (error) {
-    console.warn('⚠️ Cloud Function não disponível, tentando API direta...', error)
+    console.error('❌ Erro ao chamar Cloud Function:', error)
+    console.warn('⚠️ Tentando API direta como fallback...')
   }
 
   // Fallback para desenvolvimento local
   if (!BASE_URL || !INSTANCE || !API_KEY) {
-    throw new Error("Evolution API não configurada. Configure as variáveis de ambiente ou faça deploy das Cloud Functions.")
+    throw new Error("Evolution API não configurada. Verifique se as Cloud Functions foram deployadas corretamente.")
   }
 
   const response = await fetch(`${BASE_URL}/message/sendText/${INSTANCE}`, {

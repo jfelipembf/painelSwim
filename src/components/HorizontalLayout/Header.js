@@ -11,7 +11,7 @@ import { showRightSidebarAction, toggleLeftmenu } from "../../store/actions"
 import { Container } from "reactstrap"
 
 // Import menuDropdown
-import NotificationDropdown from "../CommonForBoth/TopbarDropdown/NotificationDropdown"
+
 import ProfileMenu from "../CommonForBoth/TopbarDropdown/ProfileMenu"
 
 // imagens
@@ -64,7 +64,7 @@ const Header = (props) => {
 
           {/* ajusta altura dos componentes da direita */}
           <div className="float-end d-flex align-items-center" style={{ marginTop: "20px", marginRight: "15px" }}>
-            <NotificationDropdown />
+          
             <ProfileMenu />
           </div>
         </Container>

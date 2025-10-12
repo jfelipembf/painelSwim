@@ -26,6 +26,7 @@ class FirebaseAuthBackend {
     if (firebaseConfig) {
       const app = getApps().length ? getApp() : initializeApp(firebaseConfig)
 
+      this.app = app // Armazenar a instância do app
       this.auth = getAuth(app)
       this.firestore = getFirestore(app)
       this.storage = getStorage(app)

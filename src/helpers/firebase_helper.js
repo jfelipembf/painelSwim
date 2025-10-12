@@ -1,0 +1,320 @@
+import { initializeApp, getApp, getApps } from "firebase/app"
+import {
+  getAuth,
+  onAuthStateChanged,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  sendPasswordResetEmail,
+  signOut,
+  GoogleAuthProvider,
+  FacebookAuthProvider,
+  signInWithPopup,
+  updateProfile,
+} from "firebase/auth"
+import {
+  getFirestore,
+  doc,
+  getDoc,
+  setDoc,
+  serverTimestamp,
+  updateDoc,
+} from "firebase/firestore"
+import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage"
+
+class FirebaseAuthBackend {
+  constructor(firebaseConfig) {
+    if (firebaseConfig) {
+      const app = getApps().length ? getApp() : initializeApp(firebaseConfig)
+
+      this.auth = getAuth(app)
+      this.firestore = getFirestore(app)
+      this.storage = getStorage(app)
+
+      onAuthStateChanged(this.auth, async user => {
+        if (user) {
+          // Buscar dados do funcionário no Firestore para pegar o role
+          try {
+            const employeeRef = doc(this.firestore, "employees", user.uid)
+            const employeeSnap = await getDoc(employeeRef)
+            
+            let userData = {
+              uid: user.uid,
+              email: user.email,
+              displayName: user.displayName,
+              photoURL: user.photoURL,
+              role: null
+            }
+            
+            // Se encontrou o funcionário, adicionar o role
+            if (employeeSnap.exists()) {
+              const employeeData = employeeSnap.data()
+              userData.role = employeeData.role || null
+            }
+            
+            localStorage.setItem("authUser", JSON.stringify(userData))
+          } catch (error) {
+            console.error("Erro ao buscar dados do funcionário:", error)
+            // Salvar sem role em caso de erro
+            localStorage.setItem("authUser", JSON.stringify({
+              uid: user.uid,
+              email: user.email,
+              displayName: user.displayName,
+              photoURL: user.photoURL,
+              role: null
+            }))
+          }
+        } else {
+          localStorage.removeItem("authUser")
+        }
+      })
+    }
+  }
+
+  /**
+   * Registers the user with given details
+   */
+  registerUser = async (email, password, profileData = {}) => {
+    try {
+      const userCredential = await createUserWithEmailAndPassword(
+        this.auth,
+        email,
+        password
+      )
+      const { user } = userCredential
+
+      if (profileData?.displayName) {
+        await updateProfile(user, { displayName: profileData.displayName })
+      }
+
+      const extra = profileData.extra || {}
+
+      const employeeRef = doc(this.firestore, "employees", user.uid)
+      const employeeData = {
+        name: extra.firstName || profileData.displayName || "",
+        lastName: extra.lastName || "",
+        document: extra.document || "",
+        documentId: extra.documentId || "",
+        cellphone: extra.cellphone || "",
+        email: user.email,
+        gender: extra.gender || "",
+        birthday: extra.birthday || "",
+        country: extra.country || "",
+        address: extra.address || "",
+        state: extra.state || "",
+        city: extra.city || "",
+        passport: extra.passport || null,
+        zipCode: extra.zipCode || "",
+        complement: extra.complement || "",
+        neighborhood: extra.neighborhood || "",
+        number: extra.number || "",
+        photoUrl: extra.photoUrl || "",
+        active: typeof extra.active === "boolean" ? extra.active : true,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }
+
+      await setDoc(employeeRef, employeeData, { merge: true })
+
+      return user
+    } catch (error) {
+      throw this._handleError(error)
+    }
+  }
+
+  /**
+   * Registers the user with given details
+   */
+  editProfileAPI = (email, password) => {
+    return createUserWithEmailAndPassword(this.auth, email, password)
+      .then(userCredential => userCredential.user)
+      .catch(error => {
+        throw this._handleError(error)
+      })
+  }
+
+  /**
+   * Login user with given details
+   */
+  loginUser = (email, password) => {
+    return signInWithEmailAndPassword(this.auth, email, password)
+      .then(userCredential => userCredential.user)
+      .catch(error => {
+        throw this._handleError(error)
+      })
+  }
+
+  /**
+   * forget Password user with given details
+   */
+  forgetPassword = email => {
+    return sendPasswordResetEmail(this.auth, email, {
+      url: `${window.location.protocol}//${window.location.host}/login`,
+    })
+      .then(() => true)
+      .catch(error => {
+        throw this._handleError(error)
+      })
+  }
+
+  /**
+   * Logout the user
+   */
+  logout = () => {
+    return signOut(this.auth)
+      .then(() => true)
+      .catch(error => {
+        throw this._handleError(error)
+      })
+  }
+
+  /**
+  * Social Login user with given details
+  */
+
+  socialLoginUser = async type => {
+    let provider
+    if (type === "google") {
+      provider = new GoogleAuthProvider()
+    } else if (type === "facebook") {
+      provider = new FacebookAuthProvider()
+    }
+
+    if (!provider) {
+      throw this._handleError(new Error("Unsupported social login provider"))
+    }
+
+    try {
+      const result = await signInWithPopup(this.auth, provider)
+      return result.user
+    } catch (error) {
+      throw this._handleError(error)
+    }
+  }
+
+  addNewUserToFirestore = (user) => {
+    const currentUser = this.auth.currentUser
+    if (!currentUser) {
+      throw new Error("Firebase user not available")
+    }
+
+    const collectionRef = doc(this.firestore, "employees", currentUser.uid)
+
+    const profile = user?.additionalUserInfo?.profile || {}
+    const details = {
+      name: profile.given_name || profile.first_name || user?.user?.displayName || "",
+      lastName: profile.family_name || profile.last_name || "",
+      fullName: profile.name || user?.user?.displayName || "",
+      email: profile.email || user?.user?.email || currentUser.email,
+      cellphone: profile.phone_number || "",
+      gender: profile.gender || "",
+      birthday: profile.birthday || "",
+      country: profile.locale || "",
+      address: profile.address || "",
+      state: profile.region || "",
+      city: profile.city || "",
+      passport: profile.passport || null,
+      zipCode: profile.zip || "",
+      complement: profile.complement || "",
+      neighborhood: profile.neighborhood || "",
+      number: profile.number || "",
+      active: true,
+      updatedAt: serverTimestamp(),
+      createdAt: serverTimestamp(),
+      picture: profile.picture || user?.user?.photoURL || "",
+      photoUrl: profile.picture || user?.user?.photoURL || "",
+    }
+
+    return setDoc(collectionRef, details, { merge: true }).then(() => ({
+      user,
+      details,
+    }))
+  }
+
+  setLoggeedInUser = user => {
+    localStorage.setItem("authUser", JSON.stringify(user));
+  };
+
+  /**
+   * Returns the authenticated user
+   */
+  getAuthenticatedUser = () => {
+    if (!localStorage.getItem("authUser")) return null;
+    return JSON.parse(localStorage.getItem("authUser"));
+  };
+
+  /**
+   * Handle the error
+   * @param {*} error
+   */
+  _handleError(error) {
+    // var errorCode = error.code;
+    const errorMessage = error?.message || "Firebase error";
+    return errorMessage;
+  }
+
+  uploadEmployeePhoto = async (employeeId, file) => {
+    if (!this.storage) {
+      throw new Error("Firebase storage not initialized")
+    }
+
+    // Importar dinamicamente a função de compressão
+    const { compressImage, isValidImageFile } = await import("../utils/imageCompression")
+    
+    // Validar se é uma imagem
+    if (!isValidImageFile(file)) {
+      throw new Error("Arquivo deve ser uma imagem (JPEG, PNG ou WebP)")
+    }
+
+    // Comprimir imagem antes do upload
+    const compressedFile = await compressImage(file, {
+      maxSizeMB: 1,
+      maxWidthOrHeight: 800,
+      quality: 0.8
+    })
+
+    const storageRef = ref(this.storage, `employees/${employeeId}/${file.name}`)
+    await uploadBytes(storageRef, compressedFile)
+    const downloadUrl = await getDownloadURL(storageRef)
+
+    await setDoc(
+      doc(this.firestore, "employees", employeeId),
+      {
+        photoUrl: downloadUrl,
+        updatedAt: serverTimestamp(),
+      },
+      { merge: true }
+    )
+
+    return downloadUrl
+  }
+
+  updateEmployeePhotoUrl = async (employeeId, photoUrl) => {
+    await updateDoc(doc(this.firestore, "employees", employeeId), {
+      photoUrl,
+      updatedAt: serverTimestamp(),
+    })
+    return photoUrl
+  }
+}
+
+let _fireBaseBackend = null;
+
+/**
+ * Initilize the backend
+ * @param {*} config
+ */
+const initFirebaseBackend = config => {
+  if (!_fireBaseBackend) {
+    _fireBaseBackend = new FirebaseAuthBackend(config);
+  }
+  return _fireBaseBackend;
+};
+
+/**
+ * Returns the firebase backend
+ */
+const getFirebaseBackend = () => {
+  return _fireBaseBackend;
+};
+
+export { initFirebaseBackend, getFirebaseBackend };

@@ -1,0 +1,52 @@
+// Estilos para a tab de matrículas
+
+.session-compact {
+  padding: 0.5rem;
+  margin-bottom: 0.5rem;
+  border-radius: 4px;
+  background-color: #f8f9fa;
+  border-left-width: 4px;
+  border-left-style: solid;
+
+  .session-compact-title {
+    font-weight: 600;
+    font-size: 0.875rem;
+    color: #212529;
+    margin-bottom: 0.25rem;
+  }
+
+  .session-compact-time {
+    font-size: 0.75rem;
+    color: #6c757d;
+    margin-bottom: 0.25rem;
+  }
+
+  .session-compact-capacity {
+    font-size: 0.75rem;
+    color: #6c757d;
+    margin-bottom: 0.5rem;
+  }
+
+  &.is-full {
+    opacity: 0.6;
+    background-color: #f8d7da;
+  }
+
+  &.is-enrolled {
+    background-color: #d4edda;
+    border-left-color: #28a745 !important;
+  }
+}
+
+.schedule-grid-compact {
+  overflow-x: auto;
+
+  table {
+    min-width: 800px;
+  }
+
+  td {
+    vertical-align: top;
+    min-width: 150px;
+  }
+}

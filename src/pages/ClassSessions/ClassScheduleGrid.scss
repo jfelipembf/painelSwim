@@ -1,0 +1,312 @@
+// Grade de Horários - Estilo EVO
+
+.schedule-grid {
+  display: grid;
+  grid-template-columns: 96px repeat(7, 1fr);
+  border: 1px solid #e9ecef;
+  border-radius: 8px;
+  overflow: hidden;
+  background-color: #fff;
+}
+
+// Header com dias da semana
+.schedule-header {
+  display: contents;
+
+  .time-column-header {
+    padding: 1rem;
+    border-bottom: 1px solid #e9ecef;
+    border-right: 1px solid #e9ecef;
+    background-color: #f8f9fa;
+    text-align: left;
+    font-weight: 600;
+    color: #495057;
+  }
+}
+
+.day-column-header {
+  padding: 1rem;
+  border-bottom: 1px solid #e9ecef;
+  border-right: 1px solid #e9ecef;
+  background-color: #f8f9fa;
+  text-align: center;
+  font-weight: 600;
+
+  &:last-child {
+    border-right: none;
+  }
+
+  .day-name {
+    text-transform: uppercase;
+    font-size: 0.75rem;
+    letter-spacing: 0.03em;
+    color: #6c757d;
+    margin-bottom: 0.25rem;
+  }
+
+  .day-date {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: #212529;
+  }
+
+  &.is-today {
+    background-color: rgba(#556ee6, 0.08);
+  }
+}
+
+// Body com grid de horários
+.schedule-body {
+  display: contents;
+}
+
+// Coluna de horários (time-cell)
+.time-cell {
+  padding: 0.75rem;
+  border-right: 1px solid #e9ecef;
+  border-bottom: 1px solid #e9ecef;
+  text-align: center;
+  font-weight: 500;
+  color: #6c757d;
+  background-color: #f8f9fa;
+  font-size: 0.875rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+// Colunas de dias (day-slot)
+.day-slot {
+  border-right: 1px solid #e9ecef;
+  border-bottom: 1px solid #e9ecef;
+  min-height: 120px;
+  padding: 0.5rem;
+  position: relative;
+  background-color: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+
+  &:last-child {
+    border-right: none;
+  }
+
+  &.is-current {
+    background-color: rgba(#556ee6, 0.04);
+  }
+}
+
+
+// Card de evento (sessão) - Estilo EVO
+.session-event {
+  position: relative;
+  border-radius: 8px;
+  cursor: pointer;
+  box-shadow: 0 4px 18px rgba(15, 33, 55, 0.08);
+  transition: all 0.2s ease;
+  overflow: hidden;
+  z-index: 5;
+  border: 1px solid #e9ecef;
+  background-color: #fff;
+  display: flex;
+  width: 100%;
+  padding: 0.75rem;
+
+  // Faixa colorida lateral (estilo EVO)
+  &::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    background-color: var(--event-accent, #6c757d);
+    border-radius: 8px 0 0 8px;
+  }
+
+  &:hover {
+    box-shadow: 0 6px 22px rgba(15, 33, 55, 0.12);
+    transform: translateY(-2px);
+    z-index: 100;
+  }
+
+  .event-color-bar {
+    display: none; // Usando ::before ao invés
+  }
+
+  .event-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    min-width: 0;
+  }
+
+  .event-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .event-time {
+    font-weight: 600;
+    font-size: 0.85rem;
+    color: #6c757d;
+  }
+
+  .event-capacity-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    background-color: #e9ecef;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #495057;
+  }
+
+  .event-title {
+    font-weight: 700;
+    font-size: 0.9rem;
+    color: #212529;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .event-instructor {
+    font-size: 0.8rem;
+    color: #6c757d;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .event-area {
+    font-size: 0.8rem;
+    color: #6c757d;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  // Estado desabilitado (lotada ou cancelada)
+  &.is-disabled {
+    cursor: not-allowed;
+    opacity: 0.65;
+
+    &::before {
+      background-color: #dc3545 !important;
+    }
+
+    .event-title,
+    .event-time,
+    .event-instructor,
+    .event-area {
+      color: #6c757d;
+    }
+
+    &:hover {
+      transform: none;
+      box-shadow: 0 4px 18px rgba(15, 33, 55, 0.08);
+    }
+  }
+
+  // Estado lotada
+  &.status-full:not(.is-disabled) {
+    border-color: #ffc107;
+
+    .event-capacity-badge {
+      background-color: #ffc107;
+      color: #fff;
+      font-weight: 700;
+    }
+  }
+
+  // Estado cancelada
+  &.status-cancelled {
+    &::before {
+      background-color: #dc3545 !important;
+    }
+  }
+}
+
+// Eventos pequenos (menos de 30min)
+.session-event[style*="height: 30px"],
+.session-event[style*="height: 20px"],
+.session-event[style*="height: 15px"] {
+  .event-instructor,
+  .event-footer {
+    display: none;
+  }
+
+  .event-title {
+    font-size: 0.7rem;
+  }
+}
+
+// Responsivo
+@media (max-width: 1200px) {
+  .schedule-header,
+  .schedule-body {
+    grid-template-columns: 60px repeat(7, 1fr);
+  }
+
+  .time-column-header,
+  .time-slot {
+    font-size: 0.7rem;
+    padding: 0.25rem;
+  }
+
+  .day-column-header {
+    padding: 0.5rem;
+
+    .day-name {
+      font-size: 0.75rem;
+    }
+
+    .day-date {
+      font-size: 0.65rem;
+    }
+  }
+}
+
+@media (max-width: 768px) {
+  .schedule-grid {
+    overflow-x: scroll;
+  }
+
+  .schedule-header,
+  .schedule-body {
+    min-width: 800px;
+  }
+}
+
+// Cores de status
+.session-event {
+  &.status-cancelled {
+    opacity: 0.6;
+    background-color: #dc3545 !important;
+  }
+
+  &.status-full {
+    border: 2px solid #ffc107;
+  }
+}
+
+// Animação de carregamento
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+.schedule-loading {
+  .hour-slot {
+    animation: pulse 1.5s ease-in-out infinite;
+  }
+}

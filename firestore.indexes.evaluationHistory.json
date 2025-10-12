@@ -1,0 +1,59 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "evaluationHistory",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "idMember",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "idConfiguration",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "idEvaluationReport",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "evaluationHistory",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "idMember",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "idConfiguration",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "updatedAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "evaluationHistory",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "idConfiguration",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "idEvaluationReport",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "updatedAt",
+          "order": "DESCENDING"
+        }
+      ]
+    }
+  ],
+  "fieldOverrides": []
+}

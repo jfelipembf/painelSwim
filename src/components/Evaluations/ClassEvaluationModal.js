@@ -167,16 +167,7 @@ const ClassEvaluationModal = ({
       message += `━━━━━━━━━━━━━━━━━━━━\n\n`
       message += `Continue assim! 💪🏊‍♂️`
 
-      // Integração com Evolution API
-      const evolutionApiUrl = process.env.REACT_APP_EVOLUTION_API_URL
-      const evolutionToken = process.env.REACT_APP_EVOLUTION_TOKEN
-      const instanceName = process.env.REACT_APP_EVOLUTION_INSTANCE
-
-      if (!evolutionApiUrl || !evolutionToken || !instanceName) {
-        throw new Error('Configuração da Evolution API incompleta')
-      }
-
-      // Formatar número de telefone (remover caracteres especiais)
+      // Validar telefone do aluno
       const rawPhone = student.phone || ''
       const phoneNumber = rawPhone.replace(/\D/g, '')
       
@@ -188,30 +179,12 @@ const ClassEvaluationModal = ({
         throw new Error(`Número de telefone inválido: ${phoneNumber} (deve ter 10 ou 11 dígitos)`)
       }
 
-      // Adicionar código do país (55 para Brasil)
-      const fullPhoneNumber = `55${phoneNumber}`
-
-      const payload = {
-        number: fullPhoneNumber,
-        text: message,
-      }
-
-      const response = await fetch(`${evolutionApiUrl}/message/sendText/${instanceName}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'apikey': evolutionToken,
-        },
-        body: JSON.stringify(payload),
+      // Enviar via serviço Evolution API (usa Cloud Function em produção)
+      const { sendWhatsAppText } = await import('../../services/evolutionApi')
+      const responseData = await sendWhatsAppText({
+        number: phoneNumber,
+        text: message
       })
-
-      if (!response.ok) {
-        const errorData = await response.text()
-        console.error("❌ Erro da API:", errorData)
-        throw new Error(`Erro ao enviar mensagem: ${response.status} - ${errorData}`)
-      }
-
-      const responseData = await response.json()
 
       // Marcar como enviado
       setWhatsAppQueue(prev => ({

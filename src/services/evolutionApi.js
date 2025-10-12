@@ -1,3 +1,6 @@
+import { getFunctions, httpsCallable } from 'firebase/functions'
+import { getFirebaseBackend } from '../helpers/firebase_helper'
+
 const BASE_URL = process.env.REACT_APP_EVOLUTION_API_URL
 const INSTANCE = process.env.REACT_APP_EVOLUTION_INSTANCE
 const API_KEY = process.env.REACT_APP_EVOLUTION_TOKEN
@@ -11,13 +14,32 @@ const normalizeNumber = (number) => {
 }
 
 export const sendWhatsAppText = async ({ number, text }) => {
-  if (!BASE_URL || !INSTANCE || !API_KEY) {
-    throw new Error("Evolution API não configurada. Verifique as variáveis de ambiente.")
-  }
-
   const normalizedNumber = normalizeNumber(number)
   if (!normalizedNumber) {
     throw new Error("Número de telefone inválido para envio via WhatsApp.")
+  }
+
+  try {
+    // Tentar usar Cloud Function (produção)
+    const firebaseBackend = getFirebaseBackend()
+    if (firebaseBackend && firebaseBackend.app) {
+      const functions = getFunctions(firebaseBackend.app, 'southamerica-east1')
+      const sendWhatsApp = httpsCallable(functions, 'sendWhatsApp')
+      
+      const result = await sendWhatsApp({
+        number: normalizedNumber,
+        message: text
+      })
+      
+      return result.data
+    }
+  } catch (error) {
+    console.warn('⚠️ Cloud Function não disponível, tentando API direta...', error)
+  }
+
+  // Fallback para desenvolvimento local
+  if (!BASE_URL || !INSTANCE || !API_KEY) {
+    throw new Error("Evolution API não configurada. Configure as variáveis de ambiente ou faça deploy das Cloud Functions.")
   }
 
   const response = await fetch(`${BASE_URL}/message/sendText/${INSTANCE}`, {

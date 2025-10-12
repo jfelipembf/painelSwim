@@ -42,3 +42,7 @@ exports.confirmD1 = confirmD1.confirmD1;
 // Importar e exportar o webhook do WhatsApp
 const whatsappWebhook = require('./whatsappWebhook');
 exports.whatsappWebhook = whatsappWebhook.whatsappWebhook;
+
+// Importar e exportar a função de envio de WhatsApp
+const sendWhatsApp = require('./sendWhatsApp');
+exports.sendWhatsApp = sendWhatsApp.sendWhatsApp;

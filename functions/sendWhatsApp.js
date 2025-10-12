@@ -5,7 +5,6 @@
 
 const {onCall} = require('firebase-functions/v2/https')
 const logger = require('firebase-functions/logger')
-const functions = require('firebase-functions')
 
 /**
  * Função HTTP Callable para enviar WhatsApp
@@ -22,11 +21,10 @@ exports.sendWhatsApp = onCall({
   logger.info('📱 Enviando WhatsApp', {number, messageLength: message.length})
 
   try {
-    // Usar configuração do Firebase (functions.config)
-    const config = functions.config().evolution || {}
-    const apiUrl = config.api_url || 'https://evo.a2aquatica.com.br'
-    const token = config.token || 'B6D711FCDE4D4FD5936E4F8E5C4E4C0D'
-    const instance = config.instance || 'a2aquatica'
+    // Usar variáveis de ambiente (Firebase Functions v2)
+    const apiUrl = process.env.EVOLUTION_API_URL || 'https://evolution-evolution-api.re1ifw.easypanel.host'
+    const token = process.env.EVOLUTION_TOKEN || '69836D24B400-44C9-A02A-FB563704833E'
+    const instance = process.env.EVOLUTION_INSTANCE || 'anota'
 
     const response = await fetch(`${apiUrl}/message/sendText/${instance}`, {
       method: 'POST',

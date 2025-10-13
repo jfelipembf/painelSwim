@@ -18,7 +18,7 @@ import * as Yup from "yup"
 import PhotoUpload from "../../components/Common/PhotoUpload"
 import { GENDER_OPTIONS } from "../../constants/gender"
 import { MembersProvider, useMembers } from "../../modules/members/members.context"
-import { MEMBER_PROFILE_DEFAULT, MEMBER_RESPONSIBLE_DEFAULT } from "../../modules/members/members.types"
+import { MEMBER_PROFILE_DEFAULT, MEMBER_RESPONSIBLE_DEFAULT, MEMBER_STATUS } from "../../modules/members/members.types"
 import { fetchAddressByCep } from "../../utils/address"
 import { maskCPF, maskRG, maskCEP, maskPhone } from "../../utils/masks"
 
@@ -107,6 +107,7 @@ const MembersFormContent = () => {
           .matches(/^[0-9]{10,11}$/, "Telefone deve ter 10 ou 11 dígitos")
           .required("Informe o telefone"),
         document: Yup.string().required("Informe o CPF"),
+        status: Yup.string().required("Informe o status"),
       }),
     []
   )
@@ -364,6 +365,25 @@ const MembersFormContent = () => {
                           invalid={formik.touched.birthDate && Boolean(formik.errors.birthDate)}
                         />
                         <FormFeedback>{formik.errors.birthDate}</FormFeedback>
+                      </Col>
+                      <Col lg={6} md={6} sm={12}>
+                        <Label for="status">Status do Cliente</Label>
+                        <Input
+                          type="select"
+                          id="status"
+                          name="status"
+                          value={formik.values.status}
+                          onChange={formik.handleChange}
+                          onBlur={formik.handleBlur}
+                          invalid={formik.touched.status && Boolean(formik.errors.status)}
+                        >
+                          <option value="">Selecione</option>
+                          <option value={MEMBER_STATUS.ACTIVE}>Ativo</option>
+                          <option value={MEMBER_STATUS.INACTIVE}>Inativo</option>
+                          <option value={MEMBER_STATUS.BLOCKED}>Bloqueado</option>
+                          <option value={MEMBER_STATUS.CANCELED}>Cancelado</option>
+                        </Input>
+                        <FormFeedback>{formik.errors.status}</FormFeedback>
                       </Col>
                       <Col lg={6} md={6} sm={12}>
                         <Label for="document">CPF *</Label>

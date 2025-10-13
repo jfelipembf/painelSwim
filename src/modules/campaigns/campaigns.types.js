@@ -1,8 +1,38 @@
+import { MEMBER_STATUS } from '../members/members.types'
+
 /**
  * CAMPAIGNS TYPES - Tipos e constantes do módulo de Campanhas
  */
 
 export const CAMPAIGNS_COLLECTION = 'campaigns'
+export const CAMPAIGN_QUEUE_COLLECTION = 'campaignQueue'
+
+// Configurações de envio escalonado
+export const SEND_CONFIG = {
+  BLOCK_SIZE_MIN: 3,           // Mínimo de mensagens por bloco
+  BLOCK_SIZE_MAX: 8,           // Máximo de mensagens por bloco
+  INTERVAL_MIN: 45,            // Intervalo mínimo entre blocos (segundos)
+  INTERVAL_MAX: 180,           // Intervalo máximo entre blocos (segundos)
+  BUSINESS_HOURS_START: 9,     // Horário comercial início (9h)
+  BUSINESS_HOURS_END: 18,      // Horário comercial fim (18h)
+  MAX_DAILY_MESSAGES: 200      // Máximo de mensagens por dia
+}
+
+export const QUEUE_STATUS = {
+  PENDING: 'pending',
+  PROCESSING: 'processing',
+  SENT: 'sent',
+  FAILED: 'failed',
+  SCHEDULED: 'scheduled'
+}
+
+export const QUEUE_STATUS_LABELS = {
+  [QUEUE_STATUS.PENDING]: 'Pendente',
+  [QUEUE_STATUS.PROCESSING]: 'Processando',
+  [QUEUE_STATUS.SENT]: 'Enviado',
+  [QUEUE_STATUS.FAILED]: 'Falhou',
+  [QUEUE_STATUS.SCHEDULED]: 'Agendado'
+}
 
 export const CAMPAIGN_STATUS = {
   ACTIVE: 'active',
@@ -18,17 +48,13 @@ export const CAMPAIGN_STATUS_LABELS = {
   [CAMPAIGN_STATUS.COMPLETED]: 'Concluída'
 }
 
-export const CAMPAIGN_TARGET_AUDIENCE = {
-  ACTIVE_CLIENTS: 'active_clients',
-  INACTIVE_CLIENTS: 'inactive_clients',
-  ALL_CLIENTS: 'all_clients'
-}
-
-export const CAMPAIGN_TARGET_AUDIENCE_LABELS = {
-  [CAMPAIGN_TARGET_AUDIENCE.ACTIVE_CLIENTS]: 'Clientes Ativos',
-  [CAMPAIGN_TARGET_AUDIENCE.INACTIVE_CLIENTS]: 'Clientes Inativos',
-  [CAMPAIGN_TARGET_AUDIENCE.ALL_CLIENTS]: 'Todos os Clientes'
-}
+export const CAMPAIGN_CLIENT_STATUS_OPTIONS = [
+  { value: 'all', label: 'Todos os Status' },
+  { value: MEMBER_STATUS.ACTIVE, label: 'Ativo' },
+  { value: MEMBER_STATUS.INACTIVE, label: 'Inativo' },
+  { value: MEMBER_STATUS.BLOCKED, label: 'Bloqueado' },
+  { value: MEMBER_STATUS.CANCELED, label: 'Cancelado' }
+]
 
 export const CAMPAIGN_FORM_FIELDS = {
   name: {
@@ -68,13 +94,10 @@ export const CAMPAIGN_FORM_FIELDS = {
       label
     }))
   },
-  targetAudience: {
-    label: 'Público-Alvo',
+  memberStatus: {
+    label: 'Status do Cliente',
     required: true,
     type: 'select',
-    options: Object.entries(CAMPAIGN_TARGET_AUDIENCE_LABELS).map(([value, label]) => ({
-      value,
-      label
-    }))
+    options: CAMPAIGN_CLIENT_STATUS_OPTIONS
   }
 }

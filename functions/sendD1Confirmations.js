@@ -3,9 +3,10 @@
  * Executa todos os dias às 10:00 (horário de Brasília)
  */
 
-const {onSchedule} = require('firebase-functions/v2/scheduler')
+const { onSchedule } = require('firebase-functions/v2/scheduler')
 const admin = require('firebase-admin')
 const moment = require('moment-timezone')
+const { sendText } = require('./utils/evolution')
 
 // Inicializar Firebase Admin (se ainda não foi)
 if (!admin.apps.length) {
@@ -107,81 +108,40 @@ exports.sendD1Confirmations = onSchedule({
     }
   })
 
-/**
- * Envia WhatsApp para o aluno
- */
 async function sendWhatsAppToStudent(lead) {
   const { name, phone, experimental } = lead
-  
+
   const formattedDate = moment(experimental.date).format('DD/MM/YYYY')
   const formattedDay = moment(experimental.date).locale('pt-br').format('dddd')
-  
-  const message = `Oi ${name.split(' ')[0]}, tudo bem? 😊\n\n` +
-    `Passando pra te lembrar da nossa aula experimental amanhã às *${experimental.time}*! 🏊‍♂️\n\n` +
-    `Qualquer dúvida, estou à disposição! 💙`
-  
-  await sendEvolutionWhatsApp(phone, message)
-  console.log(`📤 WhatsApp enviado para aluno: ${name}`)
+  const firstName = name.split(' ')[0]
+
+  const message = [
+    `Oi ${firstName}, tudo bem? 😊`,
+    `Passando pra te lembrar da nossa aula experimental amanhã às *${experimental.time}*! 🏊‍♂️`,
+    `Qualquer dúvida, estou à disposição! 💙` ,
+  ].join('\n\n')
+
+
+  await sendText(phone, message, { delay: 0 })
+  console.log(`📤 WhatsApp enviado para aluno: ${name} (${formattedDay}, ${formattedDate})`)
 }
 
-/**
- * Gera token único para confirmação
- */
-function generateConfirmationToken(leadId) {
-  const timestamp = Date.now()
-  const data = `${leadId}:${timestamp}`
-  return Buffer.from(data).toString('base64')
-}
 
-/**
- * Envia WhatsApp para o professor
- */
 async function sendWhatsAppToTeacher(lead) {
   const { name, experimental } = lead
-  
+
   const formattedDate = moment(experimental.date).format('DD/MM/YYYY')
   const formattedDay = moment(experimental.date).locale('pt-br').format('dddd')
-  
-  const message = `Olá Prof. ${experimental.teacherName}! 👋\n\n` +
-    `Lembrete: Você tem uma aula experimental *amanhã*:\n\n` +
-    `👤 Aluno(a): *${name}*\n` +
-    `📅 *${formattedDay}, ${formattedDate}* às *${experimental.time}*\n\n` +
-    `_A2 Aquática_`
-  
-  await sendEvolutionWhatsApp(experimental.teacherPhone, message)
-  console.log(`📤 WhatsApp enviado para professor: ${experimental.teacherName}`)
-}
 
-/**
- * Envia mensagem via Evolution API
- */
-async function sendEvolutionWhatsApp(number, text) {
-  const evolutionUrl = process.env.EVOLUTION_API_URL || 'https://evo.a2aquatica.com.br'
-  const evolutionToken = process.env.EVOLUTION_TOKEN || 'B6D711FCDE4D4FD5936E4F8E5C4E4C0D'
-  const evolutionInstance = process.env.EVOLUTION_INSTANCE || 'a2aquatica'
-  
-  if (!evolutionUrl || !evolutionToken || !evolutionInstance) {
-    throw new Error('Configurações da Evolution API não encontradas')
-  }
-  
-  const fetch = require('node-fetch')
-  
-  const response = await fetch(`${evolutionUrl}/message/sendText/${evolutionInstance}`, {
-    method: 'POST',
-    headers: {
-      'apikey': evolutionToken,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({
-      number: number,
-      text: text
-    })
-  })
-  
-  if (!response.ok) {
-    const error = await response.text()
-    throw new Error(`Erro ao enviar WhatsApp: ${error}`)
-  }
-  
-  return await response.json()
+  const message = [
+    `Olá Prof. ${experimental.teacherName}! 👋`,
+    `Lembrete: Você tem uma aula experimental *amanhã*:` ,
+    `👤 Aluno(a): *${name}*`,
+    `📅 *${formattedDay}, ${formattedDate}* às *${experimental.time}*`,
+    `_A2 Aquática_` ,
+  ].join('\n\n')
+
+
+  await sendText(experimental.teacherPhone, message, { delay: 500 })
+  console.log(`📤 WhatsApp enviado para professor: ${experimental.teacherName}`)
 }

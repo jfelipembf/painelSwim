@@ -13,6 +13,42 @@ const normalizeNumber = (number) => {
   return digits
 }
 
+export const sendWhatsAppMedia = async ({ number, mediaUrl, caption = '' }) => {
+  const normalizedNumber = normalizeNumber(number)
+  if (!normalizedNumber) {
+    throw new Error("Número de telefone inválido para envio via WhatsApp.")
+  }
+
+  if (!mediaUrl) {
+    throw new Error("URL da mídia é obrigatória para envio via WhatsApp.")
+  }
+
+  if (!BASE_URL || !INSTANCE || !API_KEY) {
+    throw new Error("Evolution API não configurada. Verifique as variáveis de ambiente.")
+  }
+
+  const response = await fetch(`${BASE_URL}/message/sendMedia/${INSTANCE}`, {
+    method: "POST",
+    headers: {
+      apikey: API_KEY,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      number: normalizedNumber,
+      mediatype: "image",
+      caption,
+      media: mediaUrl,
+    }),
+  })
+
+  if (!response.ok) {
+    const detail = await response.text()
+    throw new Error(`Falha ao enviar mídia (status ${response.status}). Detalhes: ${detail}`)
+  }
+
+  return response.json()
+}
+
 export const sendWhatsAppText = async ({ number, text }) => {
   const normalizedNumber = normalizeNumber(number)
   if (!normalizedNumber) {
@@ -92,5 +128,6 @@ export const testEvolutionWhatsApp = async () => {
 
 export const evolutionApi = {
   sendWhatsAppText,
+  sendWhatsAppMedia,
   testEvolutionWhatsApp,
 }

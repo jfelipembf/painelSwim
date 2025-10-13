@@ -2,7 +2,7 @@
  * CAMPAIGNS TAB - Aba de Campanhas no Gerencial
  */
 
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useState, useMemo } from 'react'
 import {
   Row,
   Col,
@@ -15,12 +15,22 @@ import {
   FormFeedback,
   Badge,
   Table,
-  Spinner
+  Spinner,
+  Modal,
+  ModalHeader,
+  ModalBody,
+  ModalFooter,
+  ListGroup,
+  ListGroupItem
 } from 'reactstrap'
 import moment from 'moment'
 import ConfirmDeleteModal from '../../../components/Common/ConfirmDeleteModal'
 import { useCampaigns } from '../../../modules/campaigns/campaigns.context'
-import { CAMPAIGN_STATUS_LABELS, CAMPAIGN_TARGET_AUDIENCE_LABELS } from '../../../modules/campaigns/campaigns.types'
+import {
+  CAMPAIGN_STATUS_LABELS,
+  CAMPAIGN_CLIENT_STATUS_OPTIONS,
+  QUEUE_STATUS_LABELS
+} from '../../../modules/campaigns/campaigns.types'
 import { getCampaignDuration } from '../../../modules/campaigns/campaigns.domain'
 
 const StatusBadge = ({ status }) => {
@@ -42,7 +52,13 @@ const CampaignsTab = () => {
     editCampaign,
     removeCampaign,
     uploadImage,
-    removeImage
+    removeImage,
+    loadCampaignEligibleMembers,
+    sendCampaignScheduled,
+    sendCampaignManual,
+    loadCampaignSentHistory,
+    loadCampaignQueue,
+    loadCampaignQueueStats
   } = useCampaigns()
 
   const [editingId, setEditingId] = useState(null)
@@ -57,13 +73,26 @@ const CampaignsTab = () => {
     startDate: '',
     endDate: '',
     status: 'active',
-    targetAudience: 'all_clients',
+    memberStatus: 'all',
     imageUrl: null
   })
   const [imageFile, setImageFile] = useState(null)
   const [imagePreview, setImagePreview] = useState(null)
   const [formErrors, setFormErrors] = useState({})
   const [saving, setSaving] = useState(false)
+  const [recipientsModal, setRecipientsModal] = useState({ isOpen: false, campaign: null })
+  const [recipientsLoading, setRecipientsLoading] = useState(false)
+  const [eligibleMembers, setEligibleMembers] = useState([])
+  const [selectedMemberIds, setSelectedMemberIds] = useState([])
+  const [sending, setSending] = useState(false)
+  const [reportModal, setReportModal] = useState({ isOpen: false, campaign: null })
+  const [reportLoading, setReportLoading] = useState(false)
+  const [sentHistory, setSentHistory] = useState([])
+  const [queueModal, setQueueModal] = useState({ isOpen: false, campaign: null })
+  const [queueLoading, setQueueLoading] = useState(false)
+  const [queueStats, setQueueStats] = useState(null)
+  const [queueItems, setQueueItems] = useState([])
+  const [sendMode, setSendMode] = useState('scheduled') // 'scheduled' ou 'immediate'
 
   useEffect(() => {
     loadCampaigns()
@@ -80,7 +109,7 @@ const CampaignsTab = () => {
       startDate: campaign.startDate || '',
       endDate: campaign.endDate || '',
       status: campaign.status || 'active',
-      targetAudience: campaign.targetAudience || 'all_clients',
+      memberStatus: campaign.memberStatus || 'all',
       imageUrl: campaign.imageUrl || null
     })
     setImagePreview(campaign.imageUrl || null)
@@ -88,6 +117,123 @@ const CampaignsTab = () => {
 
   const handleOpenDelete = (campaign) => {
     setDeleteModal({ isOpen: true, id: campaign.id, name: campaign.name })
+  }
+
+  const handleOpenRecipients = async (campaign) => {
+    setRecipientsModal({ isOpen: true, campaign })
+    setRecipientsLoading(true)
+    try {
+      const members = await loadCampaignEligibleMembers(campaign)
+      setEligibleMembers(members)
+      setSelectedMemberIds(members.map(member => member.id))
+    } catch (error) {
+      console.error('Erro ao carregar alunos da campanha:', error)
+      setEligibleMembers([])
+      setSelectedMemberIds([])
+    } finally {
+      setRecipientsLoading(false)
+    }
+  }
+
+  const handleCloseRecipients = () => {
+    setRecipientsModal({ isOpen: false, campaign: null })
+    setEligibleMembers([])
+    setSelectedMemberIds([])
+  }
+
+  const toggleSelectMember = (memberId) => {
+    setSelectedMemberIds(prev => (
+      prev.includes(memberId)
+        ? prev.filter(id => id !== memberId)
+        : [...prev, memberId]
+    ))
+  }
+
+  const allSelected = useMemo(() => {
+    if (eligibleMembers.length === 0) return false
+    return selectedMemberIds.length === eligibleMembers.length
+  }, [eligibleMembers, selectedMemberIds])
+
+  const someSelected = useMemo(() => {
+    if (eligibleMembers.length === 0) return false
+    return selectedMemberIds.length > 0 && selectedMemberIds.length < eligibleMembers.length
+  }, [eligibleMembers, selectedMemberIds])
+
+  const toggleSelectAll = () => {
+    if (allSelected) {
+      setSelectedMemberIds([])
+    } else {
+      setSelectedMemberIds(eligibleMembers.map(member => member.id))
+    }
+  }
+
+  const handleOpenReport = async (campaign) => {
+    setReportModal({ isOpen: true, campaign })
+    setReportLoading(true)
+    try {
+      const history = await loadCampaignSentHistory(campaign.id)
+      setSentHistory(history)
+    } catch (error) {
+      console.error('Erro ao carregar histórico:', error)
+      setSentHistory([])
+    } finally {
+      setReportLoading(false)
+    }
+  }
+
+  const handleCloseReport = () => {
+    setReportModal({ isOpen: false, campaign: null })
+    setSentHistory([])
+  }
+
+  const handleOpenQueue = async (campaign) => {
+    setQueueModal({ isOpen: true, campaign })
+    setQueueLoading(true)
+    try {
+      const [stats, items] = await Promise.all([
+        loadCampaignQueueStats(campaign.id),
+        loadCampaignQueue(campaign.id)
+      ])
+      setQueueStats(stats)
+      setQueueItems(items)
+    } catch (error) {
+      console.error('Erro ao carregar fila:', error)
+      setQueueStats(null)
+      setQueueItems([])
+    } finally {
+      setQueueLoading(false)
+    }
+  }
+
+  const handleCloseQueue = () => {
+    setQueueModal({ isOpen: false, campaign: null })
+    setQueueStats(null)
+    setQueueItems([])
+  }
+
+  const handleSendCampaign = async () => {
+    if (!recipientsModal.campaign) return
+    const membersToSend = eligibleMembers.filter(member => selectedMemberIds.includes(member.id))
+    if (membersToSend.length === 0) {
+      console.warn('Selecione pelo menos um aluno para disparar a campanha.')
+      return
+    }
+
+    setSending(true)
+    try {
+      if (sendMode === 'scheduled') {
+        // Envio escalonado
+        await sendCampaignScheduled(recipientsModal.campaign, membersToSend)
+      } else {
+        // Envio imediato
+        await sendCampaignManual(recipientsModal.campaign, membersToSend)
+      }
+      handleCloseRecipients()
+    } catch (error) {
+      console.error('Erro ao disparar campanha:', error)
+    } finally {
+      setSending(false)
+    }
   }
 
   const handleCloseDelete = () => {
@@ -108,7 +254,7 @@ const CampaignsTab = () => {
       startDate: '',
       endDate: '',
       status: 'active',
-      targetAudience: 'all_clients',
+      memberStatus: 'all',
       imageUrl: null
     })
     setImageFile(null)
@@ -166,6 +312,10 @@ const CampaignsTab = () => {
       errors.endDate = 'Data de término é obrigatória'
     }
 
+    if (!formData.memberStatus) {
+      errors.memberStatus = 'Status do cliente é obrigatório'
+    }
+
     if (formData.startDate && formData.endDate) {
       if (moment(formData.endDate).isBefore(moment(formData.startDate))) {
         errors.endDate = 'Data de término deve ser posterior à data de início'
@@ -221,7 +371,8 @@ const CampaignsTab = () => {
                     <th>Nome</th>
                     <th>Período</th>
                     <th>Duração</th>
-                    <th>Público-Alvo</th>
+                    <th>Status Cliente</th>
+                    <th>Enviados</th>
                     <th>Status</th>
                     <th className="text-end">Ações</th>
                   </tr>
@@ -229,13 +380,13 @@ const CampaignsTab = () => {
                 <tbody>
                   {showLoadingState ? (
                     <tr>
-                      <td colSpan={6} className="text-center py-4">
+                      <td colSpan={7} className="text-center py-4">
                         Carregando...
                       </td>
                     </tr>
                   ) : showEmptyState ? (
                     <tr>
-                      <td colSpan={6} className="text-center py-4">
+                      <td colSpan={7} className="text-center py-4">
                         Nenhuma campanha cadastrada.
                       </td>
                     </tr>
@@ -271,14 +422,54 @@ const CampaignsTab = () => {
                         <td>{getCampaignDuration(campaign)} dias</td>
                         <td>
                           <span className="text-muted" style={{ fontSize: '0.9rem' }}>
-                            {CAMPAIGN_TARGET_AUDIENCE_LABELS[campaign.targetAudience] || 'Todos'}
+                            {CAMPAIGN_CLIENT_STATUS_OPTIONS.find(opt => opt.value === campaign.memberStatus)?.label || 'Todos'}
                           </span>
+                        </td>
+                        <td>
+                          <div className="d-flex flex-column gap-1">
+                            <Badge color={(campaign.sentCount || 0) > 0 ? 'success' : 'secondary'}>
+                              Enviados: {campaign.sentCount || 0}
+                            </Badge>
+                            {(campaign.queuedCount || 0) > 0 && (
+                              <Badge color="warning">
+                                Na fila: {campaign.queuedCount || 0}
+                              </Badge>
+                            )}
+                          </div>
                         </td>
                         <td>
                           <StatusBadge status={campaign.status} />
                         </td>
                         <td className="text-end">
                           <div className="d-flex justify-content-end gap-2">
+                            {(campaign.queuedCount || 0) > 0 ? (
+                              <Button
+                                size="sm"
+                                color="warning"
+                                onClick={() => handleOpenQueue(campaign)}
+                                title="Ver fila de envios"
+                              >
+                                <i className="mdi mdi-clock-outline" /> Fila
+                              </Button>
+                            ) : (campaign.sentCount || 0) > 0 ? (
+                              <Button
+                                size="sm"
+                                color="info"
+                                onClick={() => handleOpenReport(campaign)}
+                                title="Ver relatório de envios"
+                              >
+                                <i className="mdi mdi-file-chart" /> Relatório
+                              </Button>
+                            ) : (
+                              <Button
+                                size="sm"
+                                color="success"
+                                onClick={() => handleOpenRecipients(campaign)}
+                                title="Disparar campanha"
+                              >
+                                <i className="mdi mdi-send" /> Enviar
+                              </Button>
+                            )}
                             <Button
                               size="sm"
                               color="primary"
@@ -377,7 +568,7 @@ const CampaignsTab = () => {
               <Row>
                 <Col md={6}>
                   <div className="mb-3">
-                    <Label for="campaign-status">Status</Label>
+                    <Label for="campaign-status">Status da Campanha</Label>
                     <Input
                       id="campaign-status"
                       name="status"
@@ -394,18 +585,22 @@ const CampaignsTab = () => {
                 </Col>
                 <Col md={6}>
                   <div className="mb-3">
-                    <Label for="campaign-target-audience">Público-Alvo *</Label>
+                    <Label for="campaign-member-status">Status do Cliente *</Label>
                     <Input
-                      id="campaign-target-audience"
-                      name="targetAudience"
+                      id="campaign-member-status"
+                      name="memberStatus"
                       type="select"
-                      value={formData.targetAudience}
+                      value={formData.memberStatus}
                       onChange={handleInputChange}
+                      invalid={!!formErrors.memberStatus}
                     >
-                      <option value="all_clients">Todos os Clientes</option>
-                      <option value="active_clients">Clientes Ativos</option>
-                      <option value="inactive_clients">Clientes Inativos</option>
+                      {CAMPAIGN_CLIENT_STATUS_OPTIONS.map(option => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
                     </Input>
+                    <FormFeedback>{formErrors.memberStatus}</FormFeedback>
                   </div>
                 </Col>
               </Row>
@@ -464,6 +659,282 @@ const CampaignsTab = () => {
         onCancel={handleCloseDelete}
         loading={saving}
       />
+
+      <Modal isOpen={recipientsModal.isOpen} toggle={handleCloseRecipients} size="lg">
+        <ModalHeader toggle={handleCloseRecipients}>
+          Alunos da campanha {recipientsModal.campaign?.name || ''}
+        </ModalHeader>
+        <ModalBody>
+          {recipientsLoading ? (
+            <div className="py-4 text-center">
+              <Spinner size="sm" className="me-2" />
+              Carregando alunos...
+            </div>
+          ) : eligibleMembers.length === 0 ? (
+            <div className="py-3 text-center text-muted">Nenhum aluno encontrado para esta campanha.</div>
+          ) : (
+            <>
+              <div className="mb-3 p-3 bg-light rounded">
+                <h6 className="mb-2">Modo de Envio</h6>
+                <div className="d-flex gap-3">
+                  <Label className="d-flex align-items-center gap-2 mb-0">
+                    <Input
+                      type="radio"
+                      name="sendMode"
+                      value="scheduled"
+                      checked={sendMode === 'scheduled'}
+                      onChange={(e) => setSendMode(e.target.value)}
+                    />
+                    <div>
+                      <div className="fw-medium">Envio Escalonado (Recomendado)</div>
+                      <small className="text-muted">
+                        Envia em blocos aleatórios ao longo de dias, em horário comercial. Evita banimento.
+                      </small>
+                    </div>
+                  </Label>
+                </div>
+                <div className="d-flex gap-3 mt-2">
+                  <Label className="d-flex align-items-center gap-2 mb-0">
+                    <Input
+                      type="radio"
+                      name="sendMode"
+                      value="immediate"
+                      checked={sendMode === 'immediate'}
+                      onChange={(e) => setSendMode(e.target.value)}
+                    />
+                    <div>
+                      <div className="fw-medium">Envio Imediato</div>
+                      <small className="text-muted">
+                        Envia todas as mensagens agora. Use apenas para poucos contatos.
+                      </small>
+                    </div>
+                  </Label>
+                </div>
+              </div>
+
+              <div className="d-flex align-items-center justify-content-between mb-2">
+                <div>
+                  <Input
+                    type="checkbox"
+                    checked={allSelected}
+                    onChange={toggleSelectAll}
+                    indeterminate={`${someSelected ? 'true' : 'false'}`}
+                  />
+                  <span className="ms-2">Selecionar todos ({selectedMemberIds.length}/{eligibleMembers.length})</span>
+                </div>
+              </div>
+              <ListGroup flush>
+                {eligibleMembers.map(member => {
+                  const isSelected = selectedMemberIds.includes(member.id)
+                  return (
+                    <ListGroupItem key={member.id} className="d-flex align-items-center justify-content-between">
+                      <div className="d-flex align-items-start">
+                        <Input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => toggleSelectMember(member.id)}
+                          className="me-3 mt-1"
+                        />
+                        <div>
+                          <div className="fw-medium">{member.fullName || member.firstName || 'Nome não disponível'}</div>
+                          <div className="text-muted" style={{ fontSize: '0.85rem' }}>{member.phone || 'Telefone não informado'}</div>
+                          <div className="text-muted" style={{ fontSize: '0.8rem' }}>Status: {member.status || '—'}</div>
+                        </div>
+                      </div>
+                      <Badge color={isSelected ? 'success' : 'secondary'}>
+                        {isSelected ? 'Selecionado' : 'Disponível'}
+                      </Badge>
+                    </ListGroupItem>
+                  )
+                })}
+              </ListGroup>
+            </>
+          )}
+        </ModalBody>
+        <ModalFooter>
+          <Button color="secondary" onClick={handleCloseRecipients} disabled={sending}>
+            Fechar
+          </Button>
+          <Button 
+            color={sendMode === 'scheduled' ? 'success' : 'warning'} 
+            onClick={handleSendCampaign} 
+            disabled={sending || selectedMemberIds.length === 0}
+          >
+            {sending ? 'Processando...' : sendMode === 'scheduled' ? 'Agendar Envio' : 'Enviar Agora'}
+          </Button>
+        </ModalFooter>
+      </Modal>
+
+      <Modal isOpen={reportModal.isOpen} toggle={handleCloseReport} size="lg">
+        <ModalHeader toggle={handleCloseReport}>
+          Relatório de Envios - {reportModal.campaign?.name || ''}
+        </ModalHeader>
+        <ModalBody>
+          {reportLoading ? (
+            <div className="py-4 text-center">
+              <Spinner size="sm" className="me-2" />
+              Carregando relatório...
+            </div>
+          ) : sentHistory.length === 0 ? (
+            <div className="py-3 text-center text-muted">Nenhum envio registrado para esta campanha.</div>
+          ) : (
+            <>
+              <div className="mb-3">
+                <h6>Resumo Geral</h6>
+                <div className="d-flex gap-3">
+                  <Badge color="success" className="p-2">
+                    Total Enviado: {reportModal.campaign?.sentCount || 0}
+                  </Badge>
+                  <Badge color="info" className="p-2">
+                    Disparos: {sentHistory.length}
+                  </Badge>
+                </div>
+              </div>
+
+              {sentHistory.map((history, idx) => (
+                <Card key={history.id} className="mb-3">
+                  <CardBody>
+                    <div className="d-flex justify-content-between align-items-center mb-2">
+                      <h6 className="mb-0">Disparo #{sentHistory.length - idx}</h6>
+                      <small className="text-muted">
+                        {history.sentAt?.toDate ? moment(history.sentAt.toDate()).format('DD/MM/YYYY HH:mm') : '—'}
+                      </small>
+                    </div>
+                    <div className="d-flex gap-2 mb-3">
+                      <Badge color="success">Enviados: {history.totalSent || 0}</Badge>
+                      {(history.totalFailed || 0) > 0 && (
+                        <Badge color="danger">Falhas: {history.totalFailed}</Badge>
+                      )}
+                    </div>
+                    
+                    <ListGroup flush>
+                      {history.members?.map((member, memberIdx) => (
+                        <ListGroupItem key={memberIdx} className="d-flex justify-content-between align-items-center">
+                          <div>
+                            <div className="fw-medium">{member.fullName || 'Nome não disponível'}</div>
+                            <div className="text-muted" style={{ fontSize: '0.85rem' }}>
+                              {member.phone || 'Telefone não informado'}
+                            </div>
+                            <div className="text-muted" style={{ fontSize: '0.8rem' }}>
+                              Status: {member.status || '—'}
+                            </div>
+                          </div>
+                          <Badge color={member.success ? 'success' : 'danger'}>
+                            {member.success ? 'Enviado' : 'Falhou'}
+                          </Badge>
+                        </ListGroupItem>
+                      ))}
+                    </ListGroup>
+                  </CardBody>
+                </Card>
+              ))}
+            </>
+          )}
+        </ModalBody>
+        <ModalFooter>
+          <Button color="secondary" onClick={handleCloseReport}>
+            Fechar
+          </Button>
+        </ModalFooter>
+      </Modal>
+
+      <Modal isOpen={queueModal.isOpen} toggle={handleCloseQueue} size="lg">
+        <ModalHeader toggle={handleCloseQueue}>
+          Fila de Envios - {queueModal.campaign?.name || ''}
+        </ModalHeader>
+        <ModalBody>
+          {queueLoading ? (
+            <div className="py-4 text-center">
+              <Spinner size="sm" className="me-2" />
+              Carregando fila...
+            </div>
+          ) : !queueStats || queueItems.length === 0 ? (
+            <div className="py-3 text-center text-muted">Nenhum item na fila.</div>
+          ) : (
+            <>
+              <div className="mb-3">
+                <h6>Estatísticas da Fila</h6>
+                <div className="d-flex gap-2 flex-wrap">
+                  <Badge color="secondary" className="p-2">
+                    Total: {queueStats.total}
+                  </Badge>
+                  <Badge color="warning" className="p-2">
+                    Agendados: {queueStats.scheduled}
+                  </Badge>
+                  <Badge color="info" className="p-2">
+                    Processando: {queueStats.processing}
+                  </Badge>
+                  <Badge color="success" className="p-2">
+                    Enviados: {queueStats.sent}
+                  </Badge>
+                  {queueStats.failed > 0 && (
+                    <Badge color="danger" className="p-2">
+                      Falhas: {queueStats.failed}
+                    </Badge>
+                  )}
+                </div>
+              </div>
+
+              <div className="mb-2">
+                <small className="text-muted">
+                  Os envios são processados automaticamente a cada minuto, respeitando horário comercial (9h-18h, dias úteis)
+                </small>
+              </div>
+
+              <ListGroup flush style={{ maxHeight: '400px', overflowY: 'auto' }}>
+                {queueItems.map((item, idx) => {
+                  const statusColors = {
+                    scheduled: 'warning',
+                    processing: 'info',
+                    sent: 'success',
+                    failed: 'danger',
+                    pending: 'secondary'
+                  }
+                  
+                  return (
+                    <ListGroupItem key={item.id} className="d-flex justify-content-between align-items-start">
+                      <div className="flex-grow-1">
+                        <div className="fw-medium">{item.memberName || 'Nome não disponível'}</div>
+                        <div className="text-muted" style={{ fontSize: '0.85rem' }}>
+                          {item.memberPhone || 'Telefone não informado'}
+                        </div>
+                        <div className="text-muted" style={{ fontSize: '0.8rem' }}>
+                          Agendado para: {item.scheduledAt?.toDate ? moment(item.scheduledAt.toDate()).format('DD/MM/YYYY HH:mm') : '—'}
+                        </div>
+                        {item.sentAt && (
+                          <div className="text-success" style={{ fontSize: '0.8rem' }}>
+                            Enviado em: {item.sentAt?.toDate ? moment(item.sentAt.toDate()).format('DD/MM/YYYY HH:mm') : '—'}
+                          </div>
+                        )}
+                        {item.error && (
+                          <div className="text-danger" style={{ fontSize: '0.8rem' }}>
+                            Erro: {item.error}
+                          </div>
+                        )}
+                      </div>
+                      <div className="d-flex flex-column align-items-end gap-1">
+                        <Badge color={statusColors[item.status] || 'secondary'}>
+                          {QUEUE_STATUS_LABELS[item.status] || item.status}
+                        </Badge>
+                        {item.attempts > 0 && (
+                          <small className="text-muted">
+                            Tentativas: {item.attempts}
+                          </small>
+                        )}
+                      </div>
+                    </ListGroupItem>
+                  )
+                })}
+              </ListGroup>
+            </>
+          )}
+        </ModalBody>
+        <ModalFooter>
+          <Button color="secondary" onClick={handleCloseQueue}>
+            Fechar
+          </Button>
+        </ModalFooter>
+      </Modal>
     </Row>
   )
 }

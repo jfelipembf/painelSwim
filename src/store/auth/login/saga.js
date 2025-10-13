@@ -24,6 +24,9 @@ function* loginUser({ payload: { user, history } }) {
         user.password
       );
       yield put(loginSuccess(response));
+      
+      // Aguardar um pouco para o onAuthStateChanged salvar no localStorage
+      yield new Promise(resolve => setTimeout(resolve, 500));
     } else if (process.env.REACT_APP_DEFAULTAUTH === "jwt") {
       const response = yield call(postJwtLogin, {
         email: user.email,

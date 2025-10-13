@@ -3,6 +3,7 @@
  */
 
 import moment from 'moment'
+import { SEND_CONFIG } from './campaigns.types'
 
 /**
  * Valida os dados da campanha
@@ -45,6 +46,10 @@ export const validateCampaignData = (data) => {
     errors.push('Status é obrigatório')
   }
 
+  if (!data.memberStatus) {
+    errors.push('Status do cliente é obrigatório')
+  }
+
   return errors
 }
 
@@ -58,7 +63,7 @@ export const formatCampaignData = (data) => {
     startDate: data.startDate || null,
     endDate: data.endDate || null,
     status: data.status || 'inactive',
-    targetAudience: data.targetAudience || 'all_clients',
+    memberStatus: data.memberStatus || 'all',
     imageUrl: data.imageUrl || null
   }
 }
@@ -145,4 +150,159 @@ export const getAutoStatus = (campaign) => {
   }
 
   return campaign.status || 'active'
+}
+
+/**
+ * Gera número aleatório entre min e max
+ */
+const randomBetween = (min, max) => {
+  return Math.floor(Math.random() * (max - min + 1)) + min
+}
+
+/**
+ * Embaralha array (Fisher-Yates shuffle)
+ */
+const shuffleArray = (array) => {
+  const shuffled = [...array]
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
+  }
+  return shuffled
+}
+
+/**
+ * Verifica se horário está dentro do horário comercial
+ */
+const isBusinessHours = (date) => {
+  const hour = date.hour()
+  const dayOfWeek = date.day()
+  
+  // Ignora fins de semana (0 = domingo, 6 = sábado)
+  if (dayOfWeek === 0 || dayOfWeek === 6) {
+    return false
+  }
+  
+  return hour >= SEND_CONFIG.BUSINESS_HOURS_START && hour < SEND_CONFIG.BUSINESS_HOURS_END
+}
+
+/**
+ * Calcula próximo horário comercial disponível
+ */
+const getNextBusinessHour = (date) => {
+  let nextDate = moment(date)
+  
+  // Se for fim de semana, pula para segunda-feira
+  while (nextDate.day() === 0 || nextDate.day() === 6) {
+    nextDate.add(1, 'day').hour(SEND_CONFIG.BUSINESS_HOURS_START).minute(0).second(0)
+  }
+  
+  // Se estiver fora do horário comercial
+  if (nextDate.hour() < SEND_CONFIG.BUSINESS_HOURS_START) {
+    nextDate.hour(SEND_CONFIG.BUSINESS_HOURS_START).minute(0).second(0)
+  } else if (nextDate.hour() >= SEND_CONFIG.BUSINESS_HOURS_END) {
+    nextDate.add(1, 'day').hour(SEND_CONFIG.BUSINESS_HOURS_START).minute(0).second(0)
+    
+    // Verifica novamente se não caiu em fim de semana
+    while (nextDate.day() === 0 || nextDate.day() === 6) {
+      nextDate.add(1, 'day')
+    }
+  }
+  
+  return nextDate
+}
+
+/**
+ * Cria agenda de envio escalonado para membros
+ * Retorna array de objetos com member e scheduledAt
+ */
+export const createSendSchedule = (members) => {
+  if (!members || members.length === 0) {
+    return []
+  }
+
+  // Embaralha membros para ordem aleatória
+  const shuffledMembers = shuffleArray(members)
+  const schedule = []
+  
+  let currentTime = moment()
+  
+  // Se não estiver em horário comercial, ajusta para próximo horário
+  if (!isBusinessHours(currentTime)) {
+    currentTime = getNextBusinessHour(currentTime)
+  }
+  
+  let dailyCount = 0
+  let currentDay = currentTime.format('YYYY-MM-DD')
+  
+  let i = 0
+  while (i < shuffledMembers.length) {
+    // Determina tamanho do bloco (aleatório)
+    const blockSize = randomBetween(SEND_CONFIG.BLOCK_SIZE_MIN, SEND_CONFIG.BLOCK_SIZE_MAX)
+    
+    // Processa bloco de membros
+    for (let j = 0; j < blockSize && i < shuffledMembers.length; j++, i++) {
+      const member = shuffledMembers[i]
+      
+      // Verifica limite diário
+      if (dailyCount >= SEND_CONFIG.MAX_DAILY_MESSAGES) {
+        // Avança para próximo dia útil
+        currentTime.add(1, 'day').hour(SEND_CONFIG.BUSINESS_HOURS_START).minute(0).second(0)
+        currentTime = getNextBusinessHour(currentTime)
+        currentDay = currentTime.format('YYYY-MM-DD')
+        dailyCount = 0
+      }
+      
+      // Verifica se ainda está em horário comercial
+      if (!isBusinessHours(currentTime)) {
+        currentTime = getNextBusinessHour(currentTime)
+        currentDay = currentTime.format('YYYY-MM-DD')
+        dailyCount = 0
+      }
+      
+      schedule.push({
+        member,
+        scheduledAt: currentTime.toDate(),
+        scheduledAtTimestamp: currentTime.valueOf()
+      })
+      
+      dailyCount++
+      
+      // Adiciona pequeno delay dentro do bloco (5-15 segundos)
+      currentTime.add(randomBetween(5, 15), 'seconds')
+    }
+    
+    // Intervalo maior entre blocos
+    const intervalSeconds = randomBetween(SEND_CONFIG.INTERVAL_MIN, SEND_CONFIG.INTERVAL_MAX)
+    currentTime.add(intervalSeconds, 'seconds')
+  }
+  
+  return schedule
+}
+
+/**
+ * Calcula estatísticas do agendamento
+ */
+export const getScheduleStats = (schedule) => {
+  if (!schedule || schedule.length === 0) {
+    return {
+      totalMessages: 0,
+      startDate: null,
+      endDate: null,
+      estimatedDays: 0,
+      dailyAverage: 0
+    }
+  }
+  
+  const startDate = moment(schedule[0].scheduledAt)
+  const endDate = moment(schedule[schedule.length - 1].scheduledAt)
+  const estimatedDays = endDate.diff(startDate, 'days') + 1
+  
+  return {
+    totalMessages: schedule.length,
+    startDate: startDate.toDate(),
+    endDate: endDate.toDate(),
+    estimatedDays,
+    dailyAverage: Math.ceil(schedule.length / estimatedDays)
+  }
 }

@@ -20,9 +20,17 @@ export const MEMBER_TABLE_COLUMNS = [
   { key: "fullName", label: "Nome" },
   { key: "email", label: "E-mail" },
   { key: "phone", label: "Telefone" },
-  { key: "membershipStatus", label: "Status" },
+  { key: "status", label: "Status" },
+  { key: "membershipStatus", label: "Plano" },
   { key: "activity", label: "Atividade" },
 ]
+
+export const MEMBER_STATUS_LABELS = {
+  [MEMBER_STATUS.ACTIVE]: "Ativo",
+  [MEMBER_STATUS.INACTIVE]: "Inativo",
+  [MEMBER_STATUS.BLOCKED]: "Bloqueado",
+  [MEMBER_STATUS.CANCELED]: "Cancelado",
+}
 
 export const MEMBER_CONTACT_TYPE_LABELS = {
   1: "Telefone",
@@ -47,6 +55,7 @@ export const MEMBER_PROFILE_DEFAULT = {
   maritalStatus: "",
   gender: "",
   birthDate: null,
+  status: MEMBER_STATUS.ACTIVE,
   country: "",
   state: "",
   city: "",

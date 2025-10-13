@@ -35,10 +35,6 @@ setGlobalOptions({ maxInstances: 10 });
 const sendD1Confirmations = require('./sendD1Confirmations');
 exports.sendD1Confirmations = sendD1Confirmations.sendD1Confirmations;
 
-// Importar e exportar a função de confirmação via link
-const confirmD1 = require('./confirmD1');
-exports.confirmD1 = confirmD1.confirmD1;
-
 // Importar e exportar o webhook do WhatsApp
 const whatsappWebhook = require('./whatsappWebhook');
 exports.whatsappWebhook = whatsappWebhook.whatsappWebhook;
@@ -46,3 +42,8 @@ exports.whatsappWebhook = whatsappWebhook.whatsappWebhook;
 // Importar e exportar a função de envio de WhatsApp
 const sendWhatsApp = require('./sendWhatsApp');
 exports.sendWhatsApp = sendWhatsApp.sendWhatsApp;
+
+// Importar e exportar a função de processamento de fila de campanhas
+const processCampaignQueue = require('./processCampaignQueue');
+exports.processCampaignQueue = processCampaignQueue.processCampaignQueue;
+exports.processCampaignQueueManual = processCampaignQueue.processCampaignQueueManual;

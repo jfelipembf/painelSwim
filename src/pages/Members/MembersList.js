@@ -5,7 +5,7 @@ import { Link } from "react-router-dom"
 import ConfirmDeleteModal from "../../components/Common/ConfirmDeleteModal"
 import { useToast } from "../../hooks/ui/useToast"
 import { MembersProvider, useMembers } from "../../modules/members/members.context"
-import { MEMBER_TABLE_COLUMNS } from "../../modules/members/members.types"
+import { MEMBER_TABLE_COLUMNS, MEMBER_STATUS_LABELS } from "../../modules/members/members.types"
 
 const MembersTable = () => {
   const { showSuccess, showError } = useToast()
@@ -113,6 +113,17 @@ const MembersTable = () => {
                           </td>
                           <td>{member.email || "—"}</td>
                           <td>{member.phone || "—"}</td>
+                          <td>
+                            <span className={`badge bg-${
+                              member.status === 'active' ? 'success' :
+                              member.status === 'inactive' ? 'secondary' :
+                              member.status === 'blocked' ? 'warning' :
+                              member.status === 'canceled' ? 'danger' :
+                              'secondary'
+                            }`}>
+                              {MEMBER_STATUS_LABELS[member.status] || 'Indefinido'}
+                            </span>
+                          </td>
                           <td>
                             <span className={`badge bg-${
                               member.membershipStatus === 'active' ? 'success' :

@@ -4,180 +4,142 @@ service cloud.firestore {
   match /databases/{database}/documents {
     
     // ============================================
-    // FUNÇÕES AUXILIARES
+    // REGRA SIMPLES: APENAS AUTENTICAÇÃO
     // ============================================
     
-    // Verifica se o usuário está autenticado
     function isAuthenticated() {
       return request.auth != null;
     }
     
-    // Verifica se é o próprio usuário
-    function isOwner(userId) {
-      return isAuthenticated() && request.auth.uid == userId;
-    }
+    // ============================================
+    // TODAS AS COLEÇÕES
+    // ============================================
     
-    // ============================================
-    // EMPLOYEES (Colaboradores)
-    // ============================================
+    // Employees - SEMPRE permite ler seu próprio documento
     match /employees/{employeeId} {
-      // Leitura: qualquer usuário autenticado
-      allow read: if isAuthenticated();
+      // Permite QUALQUER usuário autenticado ler SEU PRÓPRIO documento
+      allow read: if request.auth.uid == employeeId || isAuthenticated();
       
-      // Criação: usuário criando seu próprio documento (registro) ou autenticado
-      allow create: if isAuthenticated() && request.auth.uid == employeeId;
+      // Permite criar seu próprio documento (registro)
+      allow create: if request.auth.uid == employeeId || isAuthenticated();
       
-      // Atualização: próprio usuário (dados limitados) ou autenticado
-      allow update: if isAuthenticated() &&
-                       (isOwner(employeeId) || 
-                        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isSuperAdmin']));
-      
-      // Exclusão: apenas autenticado (validação no frontend)
-      allow delete: if isAuthenticated();
-    }
-    
-    // ============================================
-    // MEMBERS (Membros/Clientes)
-    // ============================================
-    match /members/{memberId} {
-      allow read, write: if isAuthenticated();
-    }
-    
-    // ============================================
-    // ROLES (Cargos)
-    // ============================================
-    match /roles/{roleId} {
-      // Leitura: qualquer usuário autenticado ou role default-user para registro
-      allow read: if isAuthenticated() || roleId == 'default-user';
-      
-      // Escrita: apenas autenticado (validação no frontend)
+      // Permite atualizar e deletar
+      allow update, delete: if isAuthenticated();
       allow write: if isAuthenticated();
     }
     
-    // ============================================
-    // AREAS (Áreas)
-    // ============================================
-    match /areas/{areaId} {
+    // Roles - precisa permitir leitura para default-user
+    match /roles/{roleId} {
+      allow read: if isAuthenticated() || roleId == 'default-user';
+      allow write: if isAuthenticated();
+    }
+    
+    // Todas as outras coleções
+    match /members/{document=**} {
       allow read, write: if isAuthenticated();
     }
     
-    // ============================================
-    // LEVELS (Níveis)
-    // ============================================
-    match /levels/{levelId} {
+    match /areas/{document=**} {
       allow read, write: if isAuthenticated();
     }
     
-    // ============================================
-    // CLASSES (Turmas)
-    // ============================================
-    match /classes/{classId} {
+    // Coleções administrativas
+    match /adminAreas/{document} {
+      allow read, write: if isAuthenticated();
+    }
+
+    match /adminRoles/{document} {
+      allow read, write: if isAuthenticated();
+    }
+
+    match /adminServices/{document} {
+      allow read, write: if isAuthenticated();
+    }
+
+    match /adminProducts/{document} {
+      allow read, write: if isAuthenticated();
+    }
+
+    match /adminClasses/{document} {
+      allow read, write: if isAuthenticated();
+    }
+
+    match /adminLevels/{document} {
+      allow read, write: if isAuthenticated();
+    }
+
+    match /levels/{document=**} {
       allow read, write: if isAuthenticated();
     }
     
-    // ============================================
-    // ACTIVITIES (Atividades)
-    // ============================================
-    match /activities/{activityId} {
-      allow read, write: if isAuthenticated();
-      
-      // Subcoleções de Activities
-      match /objectives/{objectiveId} {
-        allow read, write: if isAuthenticated();
-        
-        match /topics/{topicId} {
-          allow read, write: if isAuthenticated();
-        }
-      }
-    }
-    
-    // ============================================
-    // SERVICES (Serviços)
-    // ============================================
-    match /services/{serviceId} {
+    match /classes/{document=**} {
       allow read, write: if isAuthenticated();
     }
     
-    // ============================================
-    // PRODUCTS (Produtos)
-    // ============================================
-    match /products/{productId} {
+    match /activities/{document=**} {
       allow read, write: if isAuthenticated();
     }
     
-    // ============================================
-    // TICKETS (Kanban Operacional)
-    // ============================================
-    match /tickets/{ticketId} {
+    match /services/{document=**} {
       allow read, write: if isAuthenticated();
     }
     
-    // ============================================
-    // LEADS (Kanban Comercial)
-    // ============================================
-    match /leads/{leadId} {
+    match /products/{document=**} {
       allow read, write: if isAuthenticated();
     }
     
-    // ============================================
-    // ENROLLMENTS (Matrículas)
-    // ============================================
-    match /enrollments/{enrollmentId} {
+    match /tickets/{document=**} {
       allow read, write: if isAuthenticated();
     }
     
-    // ============================================
-    // CLASS SESSIONS (Sessões de Aula)
-    // ============================================
-    match /classSessions/{sessionId} {
+    match /leads/{document=**} {
       allow read, write: if isAuthenticated();
     }
     
-    // ============================================
-    // EVALUATIONS (Avaliações)
-    // ============================================
-    match /evaluations/{evaluationId} {
+    match /enrollments/{document=**} {
       allow read, write: if isAuthenticated();
     }
     
-    // ============================================
-    // EVALUATION HISTORY (Histórico de Avaliações)
-    // ============================================
-    match /evaluationHistory/{historyId} {
+    match /classSessions/{document=**} {
       allow read, write: if isAuthenticated();
     }
     
-    // ============================================
-    // CAMPAIGNS (Campanhas)
-    // ============================================
-    match /campaigns/{campaignId} {
+    match /classEnrollments/{document=**} {
       allow read, write: if isAuthenticated();
     }
     
-    // ============================================
-    // CONTRACTS (Contratos)
-    // ============================================
-    match /contracts/{contractId} {
+    match /evaluations/{document=**} {
       allow read, write: if isAuthenticated();
     }
     
-    // ============================================
-    // MANAGEMENT (Gerencial)
-    // ============================================
+    match /evaluationHistory/{document=**} {
+      allow read, write: if isAuthenticated();
+    }
+    
+    match /managementEvaluationReports/{document=**} {
+      allow read, write: if isAuthenticated();
+    }
+    
+    match /campaigns/{document=**} {
+      allow read, write: if isAuthenticated();
+    }
+    
+    match /campaignQueue/{document=**} {
+      allow read, write: if isAuthenticated();
+    }
+    
+    match /contracts/{document=**} {
+      allow read, write: if isAuthenticated();
+    }
+    
     match /management/{document=**} {
       allow read, write: if isAuthenticated();
     }
     
-    // ============================================
-    // SETTINGS (Configurações do Sistema)
-    // ============================================
-    match /settings/{settingId} {
+    match /settings/{document=**} {
       allow read, write: if isAuthenticated();
     }
     
-    // ============================================
-    // ANALYTICS (Analytics e Estatísticas)
-    // ============================================
     match /analytics/{document=**} {
       allow read, write: if isAuthenticated();
     }

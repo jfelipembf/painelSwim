@@ -19,7 +19,12 @@ import TicketModal from "./TicketModal"
 import TicketCard from "./TicketCard"
 
 const KanbanOperacionalBoard = (props) => {
-  const { activeKanban, setActiveKanban } = props
+  const {
+    activeKanban,
+    setActiveKanban,
+    canViewOperational = false,
+    canViewCommercial = false,
+  } = props
   
   document.title = "Kanban Operacional | Painel Swim"
 
@@ -163,7 +168,7 @@ const KanbanOperacionalBoard = (props) => {
           <Row className="mb-3">
             <Col>
               <div className="d-flex justify-content-between align-items-center">
-                {activeKanban && setActiveKanban ? (
+                {setActiveKanban && canViewCommercial && canViewOperational ? (
                   <ButtonGroup>
                     <Button
                       color={activeKanban === "comercial" ? "primary" : "outline-primary"}

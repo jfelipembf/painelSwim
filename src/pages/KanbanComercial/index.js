@@ -29,7 +29,12 @@ import StatsModal from "../../components/StatsModal/StatsModal"
 import moment from "moment"
 
 const KanbanComercialBoard = (props) => {
-  const { activeKanban, setActiveKanban } = props
+  const {
+    activeKanban,
+    setActiveKanban,
+    canViewOperational = false,
+    canViewCommercial = false,
+  } = props
   
   document.title = "Kanban Comercial | Painel Swim"
 
@@ -226,7 +231,7 @@ const KanbanComercialBoard = (props) => {
           <Row className="mb-3">
             <Col>
               <div className="d-flex justify-content-between align-items-center">
-                {activeKanban && setActiveKanban ? (
+                {setActiveKanban && canViewCommercial && canViewOperational ? (
                   <ButtonGroup>
                     <Button
                       color={activeKanban === "comercial" ? "primary" : "outline-primary"}

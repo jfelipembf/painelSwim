@@ -1,9 +1,227 @@
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Regras padrão - ajuste conforme necessário
-    match /{document=**} {
-      allow read, write: if request.auth != null;
+    
+    // ============================================
+    // FUNÇÕES AUXILIARES
+    // ============================================
+    
+    // Verifica se o usuário está autenticado
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    // Verifica se o usuário é Super Admin
+    function isSuperAdmin() {
+      return isAuthenticated() && 
+             get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.isSuperAdmin == true;
+    }
+    
+    // Verifica se o usuário tem uma permissão específica
+    function hasPermission(permission) {
+      let employee = get(/databases/$(database)/documents/employees/$(request.auth.uid)).data;
+      return employee.isSuperAdmin == true || 
+             (employee.role != null && permission in employee.role.permissions);
+    }
+    
+    // Verifica se é o próprio usuário
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    // ============================================
+    // EMPLOYEES (Colaboradores)
+    // ============================================
+    match /employees/{employeeId} {
+      // Leitura: Super Admin, ou próprio usuário, ou quem tem permissão employees.view
+      allow read: if isSuperAdmin() || 
+                     isOwner(employeeId) || 
+                     hasPermission('employees.view');
+      
+      // Criação: Super Admin ou quem tem permissão employees.create
+      allow create: if isSuperAdmin() || hasPermission('employees.create');
+      
+      // Atualização: Super Admin, próprio usuário (dados limitados), ou quem tem permissão employees.edit
+      allow update: if isSuperAdmin() || 
+                       hasPermission('employees.edit') ||
+                       (isOwner(employeeId) && 
+                        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'roleId', 'isSuperAdmin', 'active']));
+      
+      // Exclusão: Super Admin ou quem tem permissão employees.delete
+      allow delete: if isSuperAdmin() || hasPermission('employees.delete');
+    }
+    
+    // ============================================
+    // MEMBERS (Membros/Clientes)
+    // ============================================
+    match /members/{memberId} {
+      allow read: if isSuperAdmin() || hasPermission('members.view');
+      allow create: if isSuperAdmin() || hasPermission('members.create');
+      allow update: if isSuperAdmin() || hasPermission('members.edit');
+      allow delete: if isSuperAdmin() || hasPermission('members.delete');
+    }
+    
+    // ============================================
+    // ROLES (Cargos)
+    // ============================================
+    match /roles/{roleId} {
+      // Leitura: qualquer usuário autenticado (precisa ver roles para UI)
+      allow read: if isAuthenticated();
+      
+      // Escrita: apenas Super Admin ou quem tem permissão admin.roles
+      allow write: if isSuperAdmin() || hasPermission('admin.roles.edit');
+    }
+    
+    // ============================================
+    // AREAS (Áreas)
+    // ============================================
+    match /areas/{areaId} {
+      allow read: if isAuthenticated();
+      allow write: if isSuperAdmin() || hasPermission('admin.areas.edit');
+    }
+    
+    // ============================================
+    // LEVELS (Níveis)
+    // ============================================
+    match /levels/{levelId} {
+      allow read: if isAuthenticated();
+      allow write: if isSuperAdmin() || hasPermission('admin.levels.edit');
+    }
+    
+    // ============================================
+    // CLASSES (Turmas)
+    // ============================================
+    match /classes/{classId} {
+      allow read: if isAuthenticated();
+      allow write: if isSuperAdmin() || hasPermission('admin.classes.edit');
+    }
+    
+    // ============================================
+    // ACTIVITIES (Atividades)
+    // ============================================
+    match /activities/{activityId} {
+      allow read: if isAuthenticated();
+      allow write: if isSuperAdmin() || hasPermission('activities.edit');
+      
+      // Subcoleções de Activities
+      match /objectives/{objectiveId} {
+        allow read: if isAuthenticated();
+        allow write: if isSuperAdmin() || hasPermission('activities.edit');
+        
+        match /topics/{topicId} {
+          allow read: if isAuthenticated();
+          allow write: if isSuperAdmin() || hasPermission('activities.edit');
+        }
+      }
+    }
+    
+    // ============================================
+    // SERVICES (Serviços)
+    // ============================================
+    match /services/{serviceId} {
+      allow read: if isAuthenticated();
+      allow write: if isSuperAdmin() || hasPermission('admin.services.edit');
+    }
+    
+    // ============================================
+    // PRODUCTS (Produtos)
+    // ============================================
+    match /products/{productId} {
+      allow read: if isAuthenticated();
+      allow write: if isSuperAdmin() || hasPermission('admin.products.edit');
+    }
+    
+    // ============================================
+    // TICKETS (Kanban Operacional)
+    // ============================================
+    match /tickets/{ticketId} {
+      allow read: if isSuperAdmin() || hasPermission('tickets.view');
+      allow create: if isSuperAdmin() || hasPermission('tickets.create');
+      allow update: if isSuperAdmin() || hasPermission('tickets.edit');
+      allow delete: if isSuperAdmin() || hasPermission('tickets.delete');
+    }
+    
+    // ============================================
+    // LEADS (Kanban Comercial)
+    // ============================================
+    match /leads/{leadId} {
+      allow read: if isSuperAdmin() || hasPermission('leads.view');
+      allow create: if isSuperAdmin() || hasPermission('leads.create');
+      allow update: if isSuperAdmin() || hasPermission('leads.edit');
+      allow delete: if isSuperAdmin() || hasPermission('leads.delete');
+    }
+    
+    // ============================================
+    // ENROLLMENTS (Matrículas)
+    // ============================================
+    match /enrollments/{enrollmentId} {
+      allow read: if isAuthenticated();
+      allow write: if isSuperAdmin() || hasPermission('members.edit');
+    }
+    
+    // ============================================
+    // CLASS SESSIONS (Sessões de Aula)
+    // ============================================
+    match /classSessions/{sessionId} {
+      allow read: if isAuthenticated();
+      allow write: if isSuperAdmin() || hasPermission('admin.schedule.edit');
+    }
+    
+    // ============================================
+    // EVALUATIONS (Avaliações)
+    // ============================================
+    match /evaluations/{evaluationId} {
+      allow read: if isAuthenticated();
+      allow write: if isSuperAdmin() || hasPermission('management.evaluations.edit');
+    }
+    
+    // ============================================
+    // EVALUATION HISTORY (Histórico de Avaliações)
+    // ============================================
+    match /evaluationHistory/{historyId} {
+      allow read: if isAuthenticated();
+      allow write: if isSuperAdmin() || hasPermission('management.evaluations.edit');
+    }
+    
+    // ============================================
+    // CAMPAIGNS (Campanhas)
+    // ============================================
+    match /campaigns/{campaignId} {
+      allow read: if isAuthenticated();
+      allow write: if isSuperAdmin() || hasPermission('management.campaigns.edit');
+    }
+    
+    // ============================================
+    // CONTRACTS (Contratos)
+    // ============================================
+    match /contracts/{contractId} {
+      allow read: if isAuthenticated();
+      allow write: if isSuperAdmin() || hasPermission('management.contracts.edit');
+    }
+    
+    // ============================================
+    // MANAGEMENT (Gerencial)
+    // ============================================
+    match /management/{document=**} {
+      allow read: if isAuthenticated();
+      allow write: if isSuperAdmin();
+    }
+    
+    // ============================================
+    // SETTINGS (Configurações do Sistema)
+    // ============================================
+    match /settings/{settingId} {
+      allow read: if isAuthenticated();
+      allow write: if isSuperAdmin();
+    }
+    
+    // ============================================
+    // ANALYTICS (Analytics e Estatísticas)
+    // ============================================
+    match /analytics/{document=**} {
+      allow read: if isAuthenticated();
+      allow write: if isSuperAdmin();
     }
   }
 }

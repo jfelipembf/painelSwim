@@ -22,6 +22,7 @@ import {
 } from "./employees.domain"
 import { useToast } from "../../hooks/ui/useToast"
 import { createAuthUser, updateAuthUserPassword } from "../../helpers/authUser"
+import { sendWhatsAppText } from "../../services/evolutionApi"
 
 const EmployeesContext = createContext(null)
 
@@ -108,6 +109,16 @@ export const EmployeesProvider = ({ children }) => {
         })
         await loadEmployees()
         showSuccess("Funcionário criado com sucesso.")
+
+        if (payload.cellphone && values.email) {
+          const firstName = (values.name || "").trim() || "Olá"
+          const message = `${firstName}, seja bem-vindo ao Painel Swim! Acesse https://painelswim.com com seu e-mail ${values.email} e a senha 123456. Com esse painel seus alunos terão muito mais feedback e retornos positivos.`
+          try {
+            await sendWhatsAppText({ number: payload.cellphone, text: message })
+          } catch (whatsAppError) {
+            console.error("❌ Erro ao enviar WhatsApp para novo funcionário:", whatsAppError)
+          }
+        }
         return id
       } catch (err) {
         setError(err)

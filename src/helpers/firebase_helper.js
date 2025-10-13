@@ -120,6 +120,21 @@ class FirebaseAuthBackend {
 
       const extra = profileData.extra || {}
 
+      // Buscar a role padrão para novos usuários
+      const defaultRoleRef = doc(this.firestore, "roles", "default-user")
+      const defaultRoleSnap = await getDoc(defaultRoleRef)
+      
+      let roleData = null
+      if (defaultRoleSnap.exists()) {
+        const roleDoc = defaultRoleSnap.data()
+        roleData = {
+          id: defaultRoleSnap.id,
+          name: roleDoc.name || "Usuário Padrão",
+          permissions: roleDoc.permissions || [],
+          isSuperAdmin: roleDoc.isSuperAdmin || false
+        }
+      }
+
       const employeeRef = doc(this.firestore, "employees", user.uid)
       const employeeData = {
         name: extra.firstName || profileData.displayName || "",
@@ -141,11 +156,21 @@ class FirebaseAuthBackend {
         number: extra.number || "",
         photoUrl: extra.photoUrl || "",
         active: typeof extra.active === "boolean" ? extra.active : true,
+        roleId: roleData ? "default-user" : "",
+        role: roleData,
+        isSuperAdmin: false,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       }
 
       await setDoc(employeeRef, employeeData, { merge: true })
+
+      console.log('✅ Usuário registrado com role padrão:', {
+        uid: user.uid,
+        email: user.email,
+        roleId: employeeData.roleId,
+        roleName: roleData?.name
+      })
 
       return user
     } catch (error) {

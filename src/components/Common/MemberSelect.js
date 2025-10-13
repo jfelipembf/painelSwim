@@ -77,8 +77,6 @@ const MemberSelect = ({
   }
 
   const handleSelectMember = (member) => {
-    console.log('Selecionando membro:', member)
-    
     // Marcar que está selecionando e que um membro foi selecionado
     isSelectingRef.current = true
     memberSelectedRef.current = true
@@ -100,7 +98,6 @@ const MemberSelect = ({
         memberId: member.id,
         memberPhoto: member.photoUrl || ''
       }
-      console.log('Enviando dados do membro:', memberData)
       onMemberSelect(memberData)
     }
     

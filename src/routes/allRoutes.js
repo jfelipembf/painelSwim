@@ -38,6 +38,7 @@ const ActivitiesForm = lazy(() => import("../pages/Activities/ActivitiesForm"))
 const ActivitiesProfile = lazy(() => import("../pages/Activities/ActivitiesProfile"))
 const AdminManagement = lazy(() => import("../pages/Admin/AdminManagement"))
 const ClassScheduleGrid = lazy(() => import("../pages/ClassSessions/ClassScheduleGrid"))
+const EvaluationsKiosk = lazy(() => import("../pages/EvaluationsKiosk"))
 const ManagementPage = lazy(() => import("../pages/Management/ManagementPage"))
 
 const userRoutes = [
@@ -172,7 +173,6 @@ const userRoutes = [
       PERMISSIONS.MANAGEMENT_CONTRACTS_VIEW,
     ]
   },
-
   // Rota padrão - Redireciona para dashboard
   {
     path: "/",
@@ -195,6 +195,9 @@ const authRoutes = [
   { path: "/pages-register", component: <Register1 /> },
   { path: "/page-recoverpw", component: <Recoverpw /> },
   { path: "/auth-lock-screen", component: <LockScreen /> },
+  
+  // Kiosk - Acesso público sem autenticação
+  { path: "/evaluations/kiosk", component: <EvaluationsKiosk /> },
 ]
 
 export { userRoutes, authRoutes }

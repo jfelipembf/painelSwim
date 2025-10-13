@@ -171,27 +171,15 @@ export const ClassEnrollmentsProvider = ({ children }) => {
   // Função para atualizar ocupação de todas as sessões de uma turma
   const updateClassOccupancy = useCallback(async (idConfiguration) => {
     try {
-      console.log("🔄 Atualizando ocupação da turma:", idConfiguration)
-      
-      // Buscar todas as matrículas ativas da turma
       const classEnrollments = await fetchEnrollments({ idConfiguration })
-      console.log("📋 Matrículas encontradas:", classEnrollments.length)
-      
       const activeCount = countActiveEnrollments(classEnrollments)
-      console.log("✅ Matrículas ativas:", activeCount)
-      
-      // Buscar todas as sessões da turma
+
       const { fetchSessions } = await import("../classSessions/classSessions.db")
       const sessions = await fetchSessions({ idConfiguration })
-      console.log("📅 Sessões encontradas:", sessions.length)
-      
-      // Atualizar ocupação de cada sessão
+
       for (const session of sessions) {
-        console.log(`  → Atualizando sessão ${session.id} para ${activeCount}`)
         await updateSessionOcupation(session.id, activeCount)
       }
-      
-      console.log("✅ Ocupação atualizada com sucesso!")
     } catch (error) {
       console.error("❌ Erro ao atualizar ocupação da turma:", error)
     }

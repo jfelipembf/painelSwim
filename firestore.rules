@@ -34,8 +34,13 @@ service cloud.firestore {
       allow write: if isAuthenticated();
     }
     
-    // Todas as outras coleções
+    // Members - Permite leitura pública para Kiosk
     match /members/{document=**} {
+      allow read: if true; // Permite leitura pública para busca no Kiosk
+      allow write: if isAuthenticated();
+    }
+
+    match /classEvaluations/{document=**} {
       allow read, write: if isAuthenticated();
     }
     
@@ -68,6 +73,16 @@ service cloud.firestore {
       allow read, write: if isAuthenticated();
     }
 
+    match /adminTopics/{document=**} {
+      allow read: if true; // Permite leitura pública para Kiosk
+      allow write: if isAuthenticated();
+    }
+
+    match /adminObjectives/{document=**} {
+      allow read: if true; // Permite leitura pública para Kiosk
+      allow write: if isAuthenticated();
+    }
+
     match /levels/{document=**} {
       allow read, write: if isAuthenticated();
     }
@@ -77,7 +92,8 @@ service cloud.firestore {
     }
     
     match /activities/{document=**} {
-      allow read, write: if isAuthenticated();
+      allow read: if true; // Permite leitura pública para Kiosk
+      allow write: if isAuthenticated();
     }
     
     match /services/{document=**} {
@@ -113,7 +129,8 @@ service cloud.firestore {
     }
     
     match /evaluationHistory/{document=**} {
-      allow read, write: if isAuthenticated();
+      allow read: if true; // Permite leitura pública para Kiosk
+      allow write: if isAuthenticated();
     }
     
     match /managementEvaluationReports/{document=**} {

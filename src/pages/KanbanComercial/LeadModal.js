@@ -149,7 +149,6 @@ const LeadModal = ({
   })
 
   const handleMemberSelect = useCallback((memberData) => {
-    console.log('Member selecionado:', memberData)
     validation.setFieldValue('name', memberData.name)
     validation.setFieldValue('phone', memberData.phone)
     validation.setFieldValue('email', memberData.email)

@@ -99,8 +99,6 @@ const ClassesList = ({ setBreadcrumbItems }) => {
   // Preencher formulário com dados do evento selecionado
   const handleEventSelect = (event) => {
     if (event) {
-      console.log('Evento selecionado:', event)
-
       // Mapear atividade baseada no título do evento
       let activity = activities.find(a => event.title.includes(a.name))
       if (!activity) {

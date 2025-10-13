@@ -19,8 +19,6 @@ export const initializeKanbanColumns = async () => {
     const snapshot = await getDocs(columnsCol)
     
     if (snapshot.empty) {
-      console.log("🔧 Criando colunas padrão do Kanban...")
-      
       // Criar colunas padrão
       for (const column of DEFAULT_KANBAN_COLUMNS) {
         const docRef = doc(columnsCol, column.id)
@@ -31,11 +29,8 @@ export const initializeKanbanColumns = async () => {
           updatedAt: new Date(),
         })
       }
-      
-      console.log("✅ Colunas criadas com sucesso!")
       return true
     } else {
-      console.log("✅ Colunas já existem")
       return false
     }
   } catch (error) {

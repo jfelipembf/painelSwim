@@ -133,9 +133,24 @@ const Login = props => {
                                 </div>
                             </CardBody>
                         </Card>
-                        <div className="mt-5 text-center">
+                        <div className="mt-5 text-center position-relative">
                             <p>Não tem uma conta? <Link to="/register" className="text-primary"> Cadastre-se agora </Link></p>
                             © {new Date().getFullYear()} Painel Swim
+                            
+                            {/* Botão Kiosk no canto inferior direito */}
+                            <Link 
+                              to="/evaluations/kiosk" 
+                              className="btn btn-sm btn-outline-secondary position-absolute"
+                              style={{ 
+                                bottom: '0', 
+                                right: '0',
+                                fontSize: '0.75rem',
+                                padding: '0.25rem 0.5rem'
+                              }}
+                            >
+                              <i className="mdi mdi-monitor-dashboard me-1" />
+                              Kiosk
+                            </Link>
                         </div>
                     </Col>
                 </Row>

@@ -13,6 +13,10 @@ import { Container } from "reactstrap"
 // Import menuDropdown
 
 import ProfileMenu from "../CommonForBoth/TopbarDropdown/ProfileMenu"
+import { usePermissions } from "../../hooks/usePermissions"
+import { PERMISSIONS } from "../../constants/permissions"
+
+import styles from "./Header.module.scss"
 
 // imagens
 import logoIcon from "../../assets/images/logoIcon.png"
@@ -22,6 +26,8 @@ import logoSwim from "../../assets/images/logoSwim.png"
 import { withTranslation } from "react-i18next"
 
 const Header = (props) => {
+  const { hasPermission } = usePermissions()
+
   return (
     <React.Fragment>
       <div className="navbar-header" style={{ padding: 0 }}>
@@ -64,7 +70,11 @@ const Header = (props) => {
 
           {/* ajusta altura dos componentes da direita */}
           <div className="float-end d-flex align-items-center" style={{ marginTop: "20px", marginRight: "15px" }}>
-          
+            {hasPermission(PERMISSIONS.MANAGEMENT_EVALUATIONS_VIEW) && (
+              <Link to="/evaluations/kiosk" className={styles.kioskButton}>
+                <i className="ti-pulse" /> Avaliações
+              </Link>
+            )}
             <ProfileMenu />
           </div>
         </Container>

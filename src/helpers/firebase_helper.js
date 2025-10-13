@@ -165,13 +165,6 @@ class FirebaseAuthBackend {
 
       await setDoc(employeeRef, employeeData, { merge: true })
 
-      console.log('✅ Usuário registrado com role padrão:', {
-        uid: user.uid,
-        email: user.email,
-        roleId: employeeData.roleId,
-        roleName: roleData?.name
-      })
-
       return user
     } catch (error) {
       throw this._handleError(error)

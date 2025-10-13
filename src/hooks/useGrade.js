@@ -73,7 +73,6 @@ export const useGrade = () => {
 
   // Handlers para salvar avaliações
   const handleSaveEvaluations = (evaluationData) => {
-    console.log('Avaliações salvas:', evaluationData)
     // Aqui seria a lógica para salvar as avaliações
     closeModal()
   }

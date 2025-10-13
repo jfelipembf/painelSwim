@@ -362,7 +362,6 @@ export const AdminProvider = ({ children }) => {
         currentDate.setDate(currentDate.getDate() + 7)
       }
       
-      console.log(`✅ ${sessions.length} sessões geradas para a turma ${classId}`)
     } catch (error) {
       console.error("Erro ao gerar sessões:", error)
       throw error

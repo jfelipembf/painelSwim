@@ -55,33 +55,23 @@ export const sendWhatsAppText = async ({ number, text }) => {
     throw new Error("Número de telefone inválido para envio via WhatsApp.")
   }
 
-  console.log('📱 sendWhatsAppText chamado:', { number: normalizedNumber })
-
   try {
-    // Tentar usar Cloud Function (produção)
     const firebaseBackend = getFirebaseBackend()
-    console.log('🔥 Firebase Backend:', firebaseBackend)
-    
-    // Verificar se tem o firebaseApp (não app)
     const app = firebaseBackend?.firebaseApp || firebaseBackend?.app
-    console.log('📱 Firebase App:', app)
-    
+
     if (app) {
-      console.log('☁️ Chamando Cloud Function sendWhatsApp...')
       const functions = getFunctions(app, 'southamerica-east1')
       const sendWhatsApp = httpsCallable(functions, 'sendWhatsApp')
-      
+
       const result = await sendWhatsApp({
         number: normalizedNumber,
         message: text
       })
-      
-      console.log('✅ WhatsApp enviado via Cloud Function:', result.data)
+
       return result.data
     }
   } catch (error) {
     console.error('❌ Erro ao chamar Cloud Function:', error)
-    console.warn('⚠️ Tentando API direta como fallback...')
   }
 
   // Fallback para desenvolvimento local
@@ -112,22 +102,7 @@ export const sendWhatsAppText = async ({ number, text }) => {
   return response.json()
 }
 
-export const testEvolutionWhatsApp = async () => {
-  const number = "5579999371622"
-  const text = `Mensagem de teste enviada via Evolution API em ${new Date().toLocaleString("pt-BR")}`
-  console.log("[Evolution Test] Enviando mensagem de teste", { number, text })
-  try {
-    const result = await sendWhatsAppText({ number, text })
-    console.log("[Evolution Test] Mensagem enviada com sucesso", result)
-    return result
-  } catch (error) {
-    console.error("[Evolution Test] Falha ao enviar mensagem", error)
-    throw error
-  }
-}
-
 export const evolutionApi = {
   sendWhatsAppText,
   sendWhatsAppMedia,
-  testEvolutionWhatsApp,
 }

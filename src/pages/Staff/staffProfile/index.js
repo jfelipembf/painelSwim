@@ -60,7 +60,6 @@ const StaffProfile = ({ setBreadcrumbItems }) => {
   const toggleEdit = () => setIsEditing(v => !v)
 
   const handleSave = () => {
-    console.log("Salvando dados:", formData)
     setIsEditing(false)
   }
 

@@ -103,13 +103,6 @@ export const ExperimentalProvider = React.memo(({ children, leads, setLeads, loa
     const formattedDate = moment(scheduleData.date).format('DD/MM/YYYY')
     const formattedDay = moment(scheduleData.date).format('dddd')
     
-    console.log('📱 Dados de agendamento:', {
-      leadPhone: lead.phone,
-      teacherName: scheduleData.teacherName,
-      teacherPhone: scheduleData.teacherPhone,
-      scheduleData
-    })
-    
     let studentSent = false
     let teacherSent = false
     
@@ -123,12 +116,10 @@ export const ExperimentalProvider = React.memo(({ children, leads, setLeads, loa
         `Caso precise reagendar, entre em contato conosco.\n\n` +
         `_A2 Aquática_`
       
-      console.log('📤 Enviando WhatsApp para aluno:', lead.phone)
       await sendWhatsAppText({
         number: lead.phone,
         text: studentMessage
       })
-      console.log('✅ WhatsApp enviado para aluno')
       studentSent = true
       
       // Delay de 2 segundos entre envios
@@ -146,12 +137,10 @@ export const ExperimentalProvider = React.memo(({ children, leads, setLeads, loa
           `📅 *${formattedDay}, ${formattedDate}* às *${scheduleData.time}*\n\n` +
           `_A2 Aquática_`
         
-        console.log('📤 Enviando WhatsApp para professor:', scheduleData.teacherPhone)
         await sendWhatsAppText({
           number: scheduleData.teacherPhone,
           text: teacherMessage
         })
-        console.log('✅ WhatsApp enviado para professor')
         teacherSent = true
       } catch (teacherError) {
         console.error("❌ Erro ao enviar WhatsApp para professor:", teacherError)

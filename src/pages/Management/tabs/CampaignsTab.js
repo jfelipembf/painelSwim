@@ -94,9 +94,11 @@ const CampaignsTab = () => {
   const [queueItems, setQueueItems] = useState([])
   const [sendMode, setSendMode] = useState('scheduled') // 'scheduled' ou 'immediate'
 
+  // Carrega campanhas apenas na montagem do componente
   useEffect(() => {
     loadCampaigns()
-  }, [loadCampaigns])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const showLoadingState = loading && campaigns.length === 0
   const showEmptyState = !loading && campaigns.length === 0

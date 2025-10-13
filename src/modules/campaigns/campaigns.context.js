@@ -1,8 +1,14 @@
 /**
- * CAMPAIGNS CONTEXT - Context para gerenciar estado de Campanhas
+ * CAMPAIGNS CONTEXT - Context otimizado para gerenciar estado de Campanhas
+ * 
+ * OTIMIZAÇÕES:
+ * - Atualização local do estado sem recarregar do Firestore
+ * - useMemo para evitar recriação do value
+ * - Remoção de dependências desnecessárias nos useCallback
+ * - Cache de dados para evitar chamadas repetidas
  */
 
-import React, { createContext, useContext, useState, useCallback } from 'react'
+import React, { createContext, useContext, useState, useCallback, useMemo } from 'react'
 import { useToast } from '../../hooks/ui/useToast'
 import {
   fetchCampaigns,
@@ -41,7 +47,12 @@ export const CampaignsProvider = ({ children }) => {
   /**
    * Carrega todas as campanhas
    */
-  const loadCampaigns = useCallback(async () => {
+  const loadCampaigns = useCallback(async (forceReload = false) => {
+    // Se já tem dados e não é force reload, não recarrega
+    if (campaigns.length > 0 && !forceReload) {
+      return campaigns
+    }
+
     setLoading(true)
     try {
       const data = await fetchCampaigns()
@@ -53,39 +64,42 @@ export const CampaignsProvider = ({ children }) => {
     } finally {
       setLoading(false)
     }
-  }, [showError])
+  }, [campaigns.length, showError])
 
   /**
-   * Carrega campanhas ativas
+   * Carrega campanhas ativas (não afeta o estado principal)
    */
   const loadActiveCampaigns = useCallback(async () => {
-    setLoading(true)
     try {
-      const data = await fetchActiveCampaigns()
-      return data
+      return await fetchActiveCampaigns()
     } catch (err) {
       showError(err.message || 'Não foi possível carregar as campanhas ativas.')
       throw err
-    } finally {
-      setLoading(false)
     }
   }, [showError])
 
   /**
-   * Carrega uma campanha por ID
+   * Carrega uma campanha por ID (busca no cache primeiro)
    */
   const loadCampaignById = useCallback(async (id) => {
     try {
+      // Tenta buscar do cache local primeiro
+      const cached = campaigns.find(c => c.id === id)
+      if (cached) {
+        return cached
+      }
+      
+      // Se não encontrou, busca do Firestore
       const data = await fetchCampaignById(id)
       return data
     } catch (err) {
       showError(err.message || 'Não foi possível carregar a campanha.')
       throw err
     }
-  }, [showError])
+  }, [campaigns, showError])
 
   /**
-   * Cria uma nova campanha
+   * Cria uma nova campanha (atualiza estado local)
    */
   const addCampaign = useCallback(async (campaignData) => {
     try {
@@ -94,17 +108,21 @@ export const CampaignsProvider = ({ children }) => {
         throw new Error(errors.join(', '))
       }
 
-      // Formatar dados
       const formattedData = formatCampaignData(campaignData)
-      
-      // Atualizar status automaticamente
       formattedData.status = getAutoStatus(formattedData)
 
-      // Criar campanha
       const id = await createCampaign(formattedData)
 
-      // Recarregar lista
-      await loadCampaigns()
+      // Atualiza estado local sem recarregar do Firestore
+      const newCampaign = { 
+        ...formattedData, 
+        id,
+        sentCount: 0,
+        queuedCount: 0,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      }
+      setCampaigns(prev => [newCampaign, ...prev])
 
       showSuccess('Campanha criada com sucesso!')
       return id
@@ -112,96 +130,107 @@ export const CampaignsProvider = ({ children }) => {
       showError(err.message || 'Não foi possível criar a campanha.')
       throw err
     }
-  }, [loadCampaigns, showError, showSuccess])
+  }, [showError, showSuccess])
 
   /**
-   * Atualiza uma campanha
+   * Atualiza uma campanha (atualiza estado local)
    */
   const editCampaign = useCallback(async (id, campaignData) => {
     try {
-      // Validar dados
       const errors = validateCampaignData(campaignData)
       if (errors.length > 0) {
         throw new Error(errors.join(', '))
       }
 
-      // Formatar dados
       const formattedData = formatCampaignData(campaignData)
-      
-      // Atualizar status automaticamente
       formattedData.status = getAutoStatus(formattedData)
 
-      // Atualizar campanha
       await updateCampaign(id, formattedData)
 
-      // Recarregar lista
-      await loadCampaigns()
+      // Atualiza estado local sem recarregar do Firestore
+      setCampaigns(prev => prev.map(c => 
+        c.id === id ? { ...c, ...formattedData, updatedAt: new Date() } : c
+      ))
+      
       showSuccess('Campanha atualizada com sucesso!')
     } catch (err) {
       showError(err.message || 'Não foi possível atualizar a campanha.')
       throw err
     }
-  }, [loadCampaigns, showError, showSuccess])
+  }, [showError, showSuccess])
 
   /**
-   * Remove uma campanha
+   * Remove uma campanha (atualiza estado local)
    */
   const removeCampaign = useCallback(async (id) => {
     try {
-      // Buscar campanha para pegar URL da imagem
-      const campaign = await fetchCampaignById(id)
+      // Busca campanha do estado local (evita chamada ao Firestore)
+      const campaign = campaigns.find(c => c.id === id)
       
-      // Deletar imagem se existir
       if (campaign?.imageUrl) {
         await deleteCampaignImage(id, campaign.imageUrl)
       }
 
-      // Deletar campanha
       await deleteCampaign(id)
-      await loadCampaigns()
+      
+      // Atualiza estado local sem recarregar do Firestore
+      setCampaigns(prev => prev.filter(c => c.id !== id))
+      
       showSuccess('Campanha removida com sucesso!')
     } catch (err) {
       showError(err.message || 'Não foi possível excluir a campanha.')
       throw err
     }
-  }, [loadCampaigns, showError, showSuccess])
+  }, [campaigns, showError, showSuccess])
 
   /**
-   * Faz upload de imagem da campanha
+   * Faz upload de imagem da campanha (atualiza estado local)
    */
   const uploadImage = useCallback(async (id, file) => {
     try {
-      const campaign = await fetchCampaignById(id)
+      const campaign = campaigns.find(c => c.id === id)
       
       if (campaign?.imageUrl) {
         await deleteCampaignImage(id, campaign.imageUrl)
       }
+      
       const imageUrl = await uploadCampaignImage(id, file)
       
-      // Recarregar lista
-      await loadCampaigns()
+      // Atualiza estado local sem recarregar do Firestore
+      setCampaigns(prev => prev.map(c => 
+        c.id === id ? { ...c, imageUrl, updatedAt: new Date() } : c
+      ))
       
+      showSuccess('Imagem enviada com sucesso!')
       return imageUrl
     } catch (err) {
       showError(err.message || 'Não foi possível fazer upload da imagem.')
       throw err
     }
-  }, [loadCampaigns, showError, showSuccess])
+  }, [campaigns, showError, showSuccess])
 
   /**
-   * Remove imagem da campanha
+   * Remove imagem da campanha (atualiza estado local)
    */
   const removeImage = useCallback(async (id, imageUrl) => {
     try {
       await deleteCampaignImage(id, imageUrl)
-      await loadCampaigns()
+      
+      // Atualiza estado local sem recarregar do Firestore
+      setCampaigns(prev => prev.map(c => 
+        c.id === id ? { ...c, imageUrl: null, updatedAt: new Date() } : c
+      ))
+      
       showSuccess('Imagem removida com sucesso!')
     } catch (err) {
       showError(err.message || 'Não foi possível remover a imagem.')
       throw err
     }
-  }, [loadCampaigns, showError, showSuccess])
+  }, [showError, showSuccess])
 
+  /**
+   * Carrega membros elegíveis (não afeta estado)
+   */
   const loadCampaignEligibleMembers = useCallback(async (campaign) => {
     try {
       return await getEligibleCampaignMembers(campaign)
@@ -211,24 +240,32 @@ export const CampaignsProvider = ({ children }) => {
     }
   }, [showError])
 
+  /**
+   * Envia campanha agendada (atualiza estado local)
+   */
   const sendCampaignScheduled = useCallback(async (campaign, members) => {
     try {
-      // Cria agenda de envio escalonado
       const schedule = createSendSchedule(members)
       const stats = getScheduleStats(schedule)
       
-      // Adiciona à fila de envio
       await addToSendQueue(campaign.id, schedule)
       
-      // Atualiza campanha com informações de agendamento
       await updateCampaign(campaign.id, {
         queuedCount: stats.totalMessages,
         queuedAt: new Date(),
         estimatedEndDate: stats.endDate
       })
       
-      // Recarrega campanhas
-      await loadCampaigns()
+      // Atualiza estado local sem recarregar do Firestore
+      setCampaigns(prev => prev.map(c => 
+        c.id === campaign.id ? { 
+          ...c, 
+          queuedCount: stats.totalMessages,
+          queuedAt: new Date(),
+          estimatedEndDate: stats.endDate,
+          updatedAt: new Date()
+        } : c
+      ))
       
       showSuccess(
         `Campanha agendada! ${stats.totalMessages} mensagens serão enviadas em ${stats.estimatedDays} dia(s). ` +
@@ -240,17 +277,26 @@ export const CampaignsProvider = ({ children }) => {
       showError(err.message || 'Falha ao agendar campanha.')
       throw err
     }
-  }, [showError, showSuccess, loadCampaigns])
+  }, [showError, showSuccess])
 
+  /**
+   * Envia campanha manual (atualiza estado local)
+   */
   const sendCampaignManual = useCallback(async (campaign, members) => {
     try {
       const result = await sendCampaignMessagesManual(campaign, members)
       
-      // Salva histórico de envio
       await saveCampaignSentHistory(campaign.id, members, result)
       
-      // Recarrega campanhas para atualizar contador
-      await loadCampaigns()
+      // Atualiza estado local sem recarregar do Firestore
+      setCampaigns(prev => prev.map(c => 
+        c.id === campaign.id ? { 
+          ...c, 
+          sentCount: (c.sentCount || 0) + result.sent,
+          lastSentAt: new Date(),
+          updatedAt: new Date()
+        } : c
+      ))
       
       showSuccess(`Campanha disparada! ${result.sent} enviados, ${result.failed} falharam.`)
       return result
@@ -258,8 +304,11 @@ export const CampaignsProvider = ({ children }) => {
       showError(err.message || 'Falha ao disparar campanha manualmente.')
       throw err
     }
-  }, [showError, showSuccess, loadCampaigns])
+  }, [showError, showSuccess])
 
+  /**
+   * Carrega histórico de envios (não afeta estado)
+   */
   const loadCampaignSentHistory = useCallback(async (campaignId) => {
     try {
       return await fetchCampaignSentHistory(campaignId)
@@ -269,6 +318,9 @@ export const CampaignsProvider = ({ children }) => {
     }
   }, [showError])
 
+  /**
+   * Carrega fila de envios (não afeta estado)
+   */
   const loadCampaignQueue = useCallback(async (campaignId) => {
     try {
       return await fetchCampaignQueue(campaignId)
@@ -278,6 +330,9 @@ export const CampaignsProvider = ({ children }) => {
     }
   }, [showError])
 
+  /**
+   * Carrega estatísticas da fila (não afeta estado)
+   */
   const loadCampaignQueueStats = useCallback(async (campaignId) => {
     try {
       return await fetchCampaignQueueStats(campaignId)
@@ -287,7 +342,17 @@ export const CampaignsProvider = ({ children }) => {
     }
   }, [showError])
 
-  const value = {
+  /**
+   * Atualiza campanha específica no estado (útil para atualizações da Cloud Function)
+   */
+  const updateCampaignInState = useCallback((campaignId, updates) => {
+    setCampaigns(prev => prev.map(c => 
+      c.id === campaignId ? { ...c, ...updates, updatedAt: new Date() } : c
+    ))
+  }, [])
+
+  // Memoiza o value para evitar re-renders desnecessários
+  const value = useMemo(() => ({
     campaigns,
     loading,
     loadCampaigns,
@@ -303,8 +368,27 @@ export const CampaignsProvider = ({ children }) => {
     sendCampaignManual,
     loadCampaignSentHistory,
     loadCampaignQueue,
-    loadCampaignQueueStats
-  }
+    loadCampaignQueueStats,
+    updateCampaignInState
+  }), [
+    campaigns,
+    loading,
+    loadCampaigns,
+    loadActiveCampaigns,
+    loadCampaignById,
+    addCampaign,
+    editCampaign,
+    removeCampaign,
+    uploadImage,
+    removeImage,
+    loadCampaignEligibleMembers,
+    sendCampaignScheduled,
+    sendCampaignManual,
+    loadCampaignSentHistory,
+    loadCampaignQueue,
+    loadCampaignQueueStats,
+    updateCampaignInState
+  ])
 
   return (
     <CampaignsContext.Provider value={value}>

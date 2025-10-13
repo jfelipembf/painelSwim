@@ -146,10 +146,8 @@ export const AdminProvider = ({ children }) => {
       setListLoading(true)
       setListError(null)
       
-      // ✅ Garantir que Super Admin existe ao carregar roles
-      if (entity === "roles") {
-        await adminDb.ensureSuperAdminRole()
-      }
+      // Super Admin já é garantido pelo script server/createSuperAdmin.js
+      // Removida verificação para evitar erros de permissão
       
       const response = await adminDb.listDocuments(collectionKey)
       const mapped = response.map(map)

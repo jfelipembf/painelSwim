@@ -74,7 +74,38 @@ const KanbanOperacionalBoard = (props) => {
         if (isEdit && ticketId) {
           await updateExistingTicket(ticketId, ticketData)
         } else {
-          await createNewTicket(ticketData)
+          const collaborators = ticketData.collaborators || []
+
+          if (collaborators.length > 0) {
+            const baseData = { ...ticketData }
+            delete baseData.collaborators
+
+            for (let index = 0; index < collaborators.length; index += 1) {
+              const collaborator = collaborators[index]
+
+              const collaboratorPayload = {
+                ...baseData,
+                collaborators: [collaborator],
+                assignedTo: collaborator.role ? collaborator.role.toLowerCase() : null,
+                assignedToId: collaborator.id,
+                assignedToName: collaborator.name,
+                collaboratorId: collaborator.id,
+                collaboratorName: collaborator.name,
+                collaboratorPhone: collaborator.phone,
+                collaboratorPhoto: collaborator.photo,
+                teacherId: collaborator.id,
+                teacherName: collaborator.name,
+                teacherPhoto: collaborator.photo,
+                teacherPhone: collaborator.phone
+              }
+
+              await createNewTicket(collaboratorPayload, {
+                notificationDelayMs: index * 2000
+              })
+            }
+          } else {
+            await createNewTicket(ticketData)
+          }
         }
         toggle()
       } catch (error) {

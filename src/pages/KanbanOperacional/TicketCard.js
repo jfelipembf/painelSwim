@@ -81,16 +81,33 @@ const TicketCard = React.memo(({
           </p>
         )}
 
-        {/* Responsável */}
-        {ticket.assignedToName && (
-          <p className="text-muted small mb-2">
-            <i className="mdi mdi-account-check me-1"></i>
-            {ticket.assignedToName}
-          </p>
+        {/* Colaborador Responsável */}
+        {(ticket.collaboratorName || ticket.assignedToName) && (
+          <div className="d-flex align-items-center mb-2">
+            {ticket.collaboratorPhoto ? (
+              <img
+                src={ticket.collaboratorPhoto}
+                alt={ticket.collaboratorName || ticket.assignedToName}
+                className="rounded-circle me-2"
+                style={{ width: "24px", height: "24px", objectFit: "cover" }}
+              />
+            ) : (
+              <div 
+                className="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center me-2"
+                style={{ width: "24px", height: "24px", fontSize: "11px" }}
+              >
+                {(ticket.collaboratorName || ticket.assignedToName).charAt(0).toUpperCase()}
+              </div>
+            )}
+            <small className="text-muted">
+              <i className="mdi mdi-account-check me-1"></i>
+              {ticket.collaboratorName || ticket.assignedToName}
+            </small>
+          </div>
         )}
 
-        {/* Professor */}
-        {ticket.teacherName && (
+        {/* Professor - exibe somente se diferente do colaborador */}
+        {ticket.teacherName && ticket.teacherName !== (ticket.collaboratorName || ticket.assignedToName) && (
           <div className="d-flex align-items-center mb-2">
             {ticket.teacherPhoto ? (
               <img

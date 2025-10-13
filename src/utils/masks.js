@@ -52,6 +52,31 @@ export const maskPhone = value => {
 }
 
 /**
+ * Aplica máscara de CREF (000000-G/UF)
+ * Formato: 6 dígitos + G (graduação) + / + UF
+ * Exemplo: 123456-G/SP
+ */
+export const maskCREF = value => {
+  if (!value) return ""
+  const cleaned = value.replace(/[^0-9A-Za-z]/g, "").toUpperCase()
+  
+  // Extrai números e letras
+  const numbers = cleaned.replace(/[^0-9]/g, "")
+  const letters = cleaned.replace(/[^A-Z]/g, "")
+  
+  let result = numbers.slice(0, 6)
+  
+  if (letters.length > 0) {
+    result += `-${letters[0]}`
+    if (letters.length > 1) {
+      result += `/${letters.slice(1, 3)}`
+    }
+  }
+  
+  return result
+}
+
+/**
  * Remove todos os caracteres não numéricos
  */
 export const unmask = value => {

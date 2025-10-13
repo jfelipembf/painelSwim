@@ -146,6 +146,39 @@ const deleteDocument = async (collectionKey, documentId) => {
   await deleteDoc(docRef)
 }
 
+/**
+ * Garante que o cargo Super Admin existe e está configurado corretamente
+ */
+const ensureSuperAdminRole = async () => {
+  try {
+    const { firestore } = getBackend()
+    const superAdminRef = doc(firestore, ADMIN_COLLECTIONS.ROLES, "super-admin")
+    const superAdminSnap = await getDoc(superAdminRef)
+    
+    const superAdminData = {
+      name: "Super Admin",
+      description: "Acesso total ao sistema",
+      isSuperAdmin: true,
+      active: true,
+      permissions: [], // Super admin não precisa de permissões explícitas
+      updatedAt: serverTimestamp()
+    }
+    
+    if (!superAdminSnap.exists()) {
+      // Criar Super Admin se não existir
+      await setDoc(superAdminRef, {
+        ...superAdminData,
+        createdAt: serverTimestamp()
+      })
+    } else {
+      // Sempre atualizar para garantir que isSuperAdmin = true
+      await setDoc(superAdminRef, superAdminData, { merge: true })
+    }
+  } catch (error) {
+    console.error("❌ Erro ao garantir Super Admin:", error)
+  }
+}
+
 export const adminDb = {
   listDocuments,
   getDocument,
@@ -153,4 +186,5 @@ export const adminDb = {
   updateDocument,
   deactivateDocument,
   deleteDocument,
+  ensureSuperAdminRole,
 }

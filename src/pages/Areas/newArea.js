@@ -190,11 +190,12 @@ const NewArea = ({ setBreadcrumbItems }) => {
                   {/* Status */}
                   <Col md={6}>
                     <FormGroup>
-                      <Label htmlFor="status" className="form-label">
+                      <Label htmlFor="area-status" className="form-label">
                         Status
                       </Label>
                       <Input
-                        id="status"
+                        id="area-status"
+                        name="status"
                         type="select"
                         value={formData.status}
                         onChange={(e) => handleFieldChange('status', e.target.value)}

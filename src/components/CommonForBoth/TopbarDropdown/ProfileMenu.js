@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from "react"
-import PropTypes from 'prop-types'
 import {
   Dropdown,
   DropdownToggle,
@@ -88,7 +87,7 @@ const ProfileMenu = () => {
           
           <div className="dropdown-divider"/>
           
-          <Link to={`/employees/${user?.uid}`} className="dropdown-item">
+          <Link to={`/employees/perfil/${user?.uid}`} className="dropdown-item">
             <i className="mdi mdi-account-circle font-size-17 text-muted align-middle me-1"/>
             Perfil
           </Link>

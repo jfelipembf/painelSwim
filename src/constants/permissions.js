@@ -23,6 +23,7 @@ export const RESOURCES = {
   MEMBERS: 'members',
   EMPLOYEES: 'employees',
   ACTIVITIES: 'activities',
+  TICKETS: 'tickets',
   
   // Administrativo
   ADMIN_AREAS: 'admin.areas',
@@ -102,6 +103,9 @@ export const PERMISSIONS = {
   ACTIVITIES_CREATE: makePermission(RESOURCES.ACTIVITIES, ACTIONS.CREATE),
   ACTIVITIES_EDIT: makePermission(RESOURCES.ACTIVITIES, ACTIONS.EDIT),
   ACTIVITIES_DELETE: makePermission(RESOURCES.ACTIVITIES, ACTIONS.DELETE),
+  
+  // Tickets Operacionais
+  TICKETS_VIEW_ALL: makePermission(RESOURCES.TICKETS, ACTIONS.VIEW),
   
   // Administrativo - Áreas
   ADMIN_AREAS_VIEW: makePermission(RESOURCES.ADMIN_AREAS, ACTIONS.VIEW),
@@ -225,6 +229,9 @@ export const PERMISSION_LABELS = {
   [PERMISSIONS.ACTIVITIES_EDIT]: 'Editar Atividades',
   [PERMISSIONS.ACTIVITIES_DELETE]: 'Excluir Atividades',
   
+  // Tickets Operacionais
+  [PERMISSIONS.TICKETS_VIEW_ALL]: 'Visualizar todos os tickets operacionais',
+  
   // Admin - Áreas
   [PERMISSIONS.ADMIN_AREAS_VIEW]: 'Visualizar Áreas',
   [PERMISSIONS.ADMIN_AREAS_CREATE]: 'Criar Áreas',
@@ -325,6 +332,13 @@ export const PERMISSION_STRUCTURE = [
       PERMISSIONS.ACTIVITIES_CREATE,
       PERMISSIONS.ACTIVITIES_EDIT,
       PERMISSIONS.ACTIVITIES_DELETE,
+    ]
+  },
+  {
+    module: 'Operações',
+    icon: 'mdi-clipboard-list',
+    permissions: [
+      PERMISSIONS.TICKETS_VIEW_ALL,
     ]
   },
   {

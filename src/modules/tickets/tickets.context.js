@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useState } from "react"
 import { useToast } from "../../hooks/ui/useToast"
+import moment from "moment"
 import {
   fetchTickets,
   fetchTicketById,
@@ -9,7 +10,6 @@ import {
   assignTicket,
   changeTicketStage,
   changeTicketPriority,
-  scheduleTicket,
   resolveTicket,
   reopenTicket,
   addTicketNote,
@@ -18,7 +18,6 @@ import {
   sendBroadcast,
   fetchOverdueTickets,
   fetchSLAAlertTickets,
-  fetchTodayScheduledTickets,
   fetchTicketsByStudent,
   fetchOpenTicketsByAssignee,
   fetchPendingBroadcasts,
@@ -33,11 +32,13 @@ import {
   autoAssign 
 } from "./tickets.domain"
 import { TICKET_DEFAULT, DEFAULT_TICKET_COLUMNS } from "./tickets.types"
+import { sendWhatsAppText } from "../../services/evolutionApi"
+import { PERMISSIONS } from "../../constants/permissions"
 
 const TicketsContext = createContext(null)
 
 export const TicketsProvider = ({ children }) => {
-  const { showSuccess, showError } = useToast()
+  const { showSuccess, showError, showWarning, showInfo } = useToast()
 
   const [tickets, setTickets] = useState([])
   const [columns, setColumns] = useState(DEFAULT_TICKET_COLUMNS)
@@ -52,6 +53,56 @@ export const TicketsProvider = ({ children }) => {
 
   // ==================== CARREGAR TICKETS ====================
 
+  const getCurrentUser = useCallback(() => {
+    try {
+      const authUser = localStorage.getItem("authUser")
+      if (!authUser) return null
+      return JSON.parse(authUser)
+    } catch (error) {
+      console.error("Erro ao obter usuário autenticado:", error)
+      return null
+    }
+  }, [])
+
+  const canViewAllTickets = useCallback((user) => {
+    if (!user) return false
+
+    // ✅ Verificar se é Super Admin (user.isSuperAdmin OU role.isSuperAdmin)
+    const role = user.role
+    const isSuperAdmin = Boolean(
+      user?.isSuperAdmin === true || 
+      (role && typeof role === 'object' && role.isSuperAdmin === true)
+    )
+    
+    if (isSuperAdmin) return true
+
+    // ✅ Verificar se tem permissão específica para ver todos os tickets
+    if (role && typeof role === 'object' && Array.isArray(role.permissions)) {
+      return role.permissions.includes(PERMISSIONS.TICKETS_VIEW_ALL)
+    }
+
+    return false
+  }, [])
+
+  const filterTicketsForUser = useCallback((ticketsList, user) => {
+    if (!user) return []
+
+    if (canViewAllTickets(user)) {
+      return ticketsList
+    }
+
+    const userId = user.uid
+    if (!userId) return []
+
+    return ticketsList.filter(ticket => {
+      return (
+        ticket.collaboratorId === userId ||
+        ticket.assignedToId === userId ||
+        ticket.createdBy === userId
+      )
+    })
+  }, [canViewAllTickets])
+
   const loadTickets = useCallback(async (filters = {}) => {
     try {
       setListLoading(true)
@@ -59,17 +110,19 @@ export const TicketsProvider = ({ children }) => {
       
       const response = await fetchTickets(filters)
       const mappedTickets = response.map(mapTicket).filter(Boolean)
+      const currentUser = getCurrentUser()
+      const visibleTickets = filterTicketsForUser(mappedTickets, currentUser)
       
       // Atualiza apenas se houver mudanças
       setTickets(prevTickets => {
         if (JSON.stringify(prevTickets.map(t => t.id).sort()) === 
-            JSON.stringify(mappedTickets.map(t => t.id).sort())) {
+            JSON.stringify(visibleTickets.map(t => t.id).sort())) {
           return prevTickets
         }
-        return mappedTickets
+        return visibleTickets
       })
       
-      return mappedTickets
+      return visibleTickets
     } catch (error) {
       console.error("Erro ao carregar tickets:", error)
       setListError(error?.message || "Erro ao carregar tickets")
@@ -78,7 +131,7 @@ export const TicketsProvider = ({ children }) => {
     } finally {
       setListLoading(false)
     }
-  }, [showError])
+  }, [getCurrentUser, filterTicketsForUser, showError])
 
   const loadTicketById = useCallback(async (ticketId) => {
     try {
@@ -87,6 +140,27 @@ export const TicketsProvider = ({ children }) => {
       
       const response = await fetchTicketById(ticketId)
       const mappedTicket = mapTicket(response)
+      const currentUser = getCurrentUser()
+
+      if (!mappedTicket) {
+        setCurrentTicket(null)
+        return null
+      }
+
+      if (!canViewAllTickets(currentUser)) {
+        const userId = currentUser?.uid
+        const canView = userId && (
+          mappedTicket.collaboratorId === userId ||
+          mappedTicket.assignedToId === userId ||
+          mappedTicket.createdBy === userId
+        )
+
+        if (!canView) {
+          setCurrentTicket(null)
+          showWarning("Você não tem permissão para visualizar este ticket.")
+          return null
+        }
+      }
       
       setCurrentTicket(mappedTicket)
       return mappedTicket
@@ -102,10 +176,73 @@ export const TicketsProvider = ({ children }) => {
 
   // ==================== CRUD ====================
 
-  const createNewTicket = useCallback(async (ticketData) => {
+  const notifyCollaborator = useCallback(async (ticket, delayMs = 0) => {
+    if (!ticket?.collaboratorPhone) {
+      return
+    }
+
+    try {
+      const collaboratorName = ticket.collaboratorName || ticket.assignedToName || "colaborador"
+      const firstName = collaboratorName.split(" ")[0] || collaboratorName
+
+      const formattedDate = ticket.deliveryDate
+        ? moment(ticket.deliveryDate).format("DD/MM/YYYY")
+        : null
+      const formattedTime = ticket.deliveryTime || null
+
+      const priorityLabels = {
+        P1: "alta",
+        P2: "média",
+        P3: "baixa"
+      }
+      const priorityLabel = priorityLabels[ticket.priority] || "baixa"
+
+      const lines = [
+        `Olá ${firstName}! 👋`,
+        "\n",
+        "Você recebeu uma nova tarefa:",
+        "\n",
+        `📝 *${ticket.title || "Ticket"}*`,
+      ]
+
+      if (ticket.description) {
+        lines.push(`📄 ${ticket.description}`)
+      }
+
+      if (formattedDate) {
+        lines.push(
+          `\n📅 Prazo: *${formattedDate}${formattedTime ? ` às ${formattedTime}` : ""}*`
+        )
+      }
+
+      if (ticket.priority) {
+        lines.push(`⚡ Prioridade: *${priorityLabel}*`)
+      }
+
+      lines.push("\nVamos juntos manter o fluxo em dia! 💪", "\n", "_A2 Aquática_")
+
+      const message = lines.join("\n")
+
+      if (delayMs > 0) {
+        await new Promise(resolve => setTimeout(resolve, delayMs))
+      }
+
+      await sendWhatsAppText({
+        number: ticket.collaboratorPhone,
+        text: message
+      })
+
+      showInfo(`Notificação enviada para ${collaboratorName}.`)
+    } catch (error) {
+      console.error("Erro ao enviar WhatsApp do ticket:", error)
+      showWarning("Ticket criado, mas não foi possível enviar o WhatsApp para o colaborador.")
+    }
+  }, [showInfo, showWarning])
+
+  const createNewTicket = useCallback(async (ticketData, options = {}) => {
     try {
       setSaving(true)
-      
+
       // Auto-priorizar e auto-atribuir baseado no tipo
       const priority = ticketData.priority || autoPrioritize(ticketData.ticketType)
       const assignedTo = ticketData.assignedTo || autoAssign(ticketData.ticketType)
@@ -136,6 +273,9 @@ export const TicketsProvider = ({ children }) => {
       setTickets(prevTickets => [mappedTicket, ...prevTickets])
       
       showSuccess("Ticket criado com sucesso!")
+
+      const delayMs = typeof options.notificationDelayMs === "number" ? options.notificationDelayMs : 0
+      notifyCollaborator(mappedTicket, delayMs)
       return ticketId
     } catch (error) {
       console.error("Erro ao criar ticket:", error)
@@ -144,7 +284,7 @@ export const TicketsProvider = ({ children }) => {
     } finally {
       setSaving(false)
     }
-  }, [showSuccess, showError])
+  }, [showSuccess, showError, notifyCollaborator])
 
   const updateExistingTicket = useCallback(async (ticketId, ticketData) => {
     try {
@@ -267,32 +407,6 @@ export const TicketsProvider = ({ children }) => {
     } catch (error) {
       console.error("Erro ao mudar prioridade:", error)
       showError(error?.message || "Erro ao mudar prioridade")
-      await loadTickets()
-      throw error
-    } finally {
-      setSaving(false)
-    }
-  }, [loadTickets, showSuccess, showError])
-
-  const scheduleTicketFor = useCallback(async (ticketId, scheduledFor, scheduledTime) => {
-    try {
-      setSaving(true)
-      
-      // Atualização otimista
-      setTickets(prevTickets => 
-        prevTickets.map(ticket => 
-          ticket.id === ticketId 
-            ? { ...ticket, scheduledFor, scheduledTime } 
-            : ticket
-        )
-      )
-      
-      await scheduleTicket(ticketId, scheduledFor, scheduledTime)
-      
-      showSuccess("Ticket agendado com sucesso!")
-    } catch (error) {
-      console.error("Erro ao agendar ticket:", error)
-      showError(error?.message || "Erro ao agendar ticket")
       await loadTickets()
       throw error
     } finally {
@@ -444,16 +558,6 @@ export const TicketsProvider = ({ children }) => {
     }
   }, [])
 
-  const loadTodayScheduled = useCallback(async () => {
-    try {
-      const response = await fetchTodayScheduledTickets()
-      return response.map(mapTicket).filter(Boolean)
-    } catch (error) {
-      console.error("Erro ao carregar tickets agendados:", error)
-      return []
-    }
-  }, [])
-
   const loadTicketsByStudent = useCallback(async (studentId) => {
     try {
       const response = await fetchTicketsByStudent(studentId)
@@ -528,7 +632,6 @@ export const TicketsProvider = ({ children }) => {
     assignTicketTo,
     changeStage,
     changePriority,
-    scheduleTicketFor,
     resolveTicketNow,
     reopenTicketNow,
     addNote,
@@ -539,7 +642,6 @@ export const TicketsProvider = ({ children }) => {
     // Relatórios
     loadOverdueTickets,
     loadSLAAlertTickets,
-    loadTodayScheduled,
     loadTicketsByStudent,
     loadOpenTicketsByAssignee,
     loadPendingBroadcasts,

@@ -198,136 +198,162 @@ const MembersProfileContent = () => {
               {/* Dados Completos */}
               <TabPane tabId="1">
                 {/* Dados Pessoais */}
-                <h5 className="mb-3">Dados Pessoais</h5>
-                <Row className="g-3">
-                  <Col md={6}>
-                    <div className="mb-3">
-                      <label className="form-label text-muted">Nome Completo</label>
-                      <p className="mb-0 fw-medium">{currentMember.fullName || "—"}</p>
-                    </div>
-                  </Col>
-                  <Col md={6}>
-                    <div className="mb-3">
-                      <label className="form-label text-muted">E-mail</label>
-                      <p className="mb-0 fw-medium">{currentMember.email || "—"}</p>
-                    </div>
-                  </Col>
-                  <Col md={6}>
-                    <div className="mb-3">
-                      <label className="form-label text-muted">Telefone (WhatsApp)</label>
-                      <p className="mb-0 fw-medium">
-                        {currentMember.phone ? (
-                          <a href={`https://wa.me/55${currentMember.phone}`} target="_blank" rel="noopener noreferrer" className="text-success">
-                            <i className="mdi mdi-whatsapp me-1"></i>
-                            {currentMember.phone}
-                          </a>
-                        ) : "—"}
-                      </p>
-                    </div>
-                  </Col>
-                  <Col md={4}>
-                    <div className="mb-3">
-                      <label className="form-label text-muted">CPF</label>
-                      <p className="mb-0 fw-medium">{currentMember.document || "—"}</p>
-                    </div>
-                  </Col>
-                  <Col md={4}>
-                    <div className="mb-3">
-                      <label className="form-label text-muted">RG</label>
-                      <p className="mb-0 fw-medium">{currentMember.documentId || "—"}</p>
-                    </div>
-                  </Col>
-                  <Col md={4}>
-                    <div className="mb-3">
-                      <label className="form-label text-muted">Gênero</label>
-                      <p className="mb-0 fw-medium">{currentMember.gender || "—"}</p>
-                    </div>
-                  </Col>
-                  <Col md={4}>
-                    <div className="mb-3">
-                      <label className="form-label text-muted">Data de Nascimento</label>
-                      <p className="mb-0 fw-medium">{formatDate(currentMember.birthDate)}</p>
-                    </div>
-                  </Col>
-                  <Col md={4}>
-                    <div className="mb-3">
-                      <label className="form-label text-muted">Data de Cadastro</label>
-                      <p className="mb-0 fw-medium">
-                        {formatDate(currentMember.registerDate)}
-                      </p>
-                    </div>
-                  </Col>
-                  <Col md={4}>
-                    <div className="mb-3">
-                      <label className="form-label text-muted">Último Acesso</label>
-                      <p className="mb-0 fw-medium">
-                        {formatDate(currentMember.lastAccessDate)}
-                      </p>
-                    </div>
-                  </Col>
-                  <Col md={12}>
-                    <div className="mb-3">
-                      <label className="form-label text-muted">Unidade</label>
-                      <p className="mb-0 fw-medium">{currentMember.branchName || "—"}</p>
-                    </div>
-                  </Col>
-                </Row>
+                <Card className="border shadow-none mb-4">
+                  <CardBody>
+                    <h5 className="mb-4">
+                      <i className="mdi mdi-account-circle text-primary me-2"></i>
+                      Dados Pessoais
+                    </h5>
+                    <Row className="g-4">
+                      <Col md={4}>
+                        <div>
+                          <label className="form-label text-muted mb-1 small">Nome Completo</label>
+                          <p className="mb-0 fw-semibold fs-6">{currentMember.fullName || "—"}</p>
+                        </div>
+                      </Col>
+                      <Col md={4}>
+                        <div>
+                          <label className="form-label text-muted mb-1 small">E-mail</label>
+                          <p className="mb-0 fw-semibold fs-6">
+                            {currentMember.email ? (
+                              <a href={`mailto:${currentMember.email}`} className="text-decoration-none">
+                                <i className="mdi mdi-email text-info me-1"></i>
+                                {currentMember.email}
+                              </a>
+                            ) : "—"}
+                          </p>
+                        </div>
+                      </Col>
+                      <Col md={4}>
+                        <div>
+                          <label className="form-label text-muted mb-1 small">Telefone (WhatsApp)</label>
+                          <p className="mb-0 fw-semibold fs-6">
+                            {currentMember.phone ? (
+                              <a href={`https://wa.me/55${currentMember.phone}`} target="_blank" rel="noopener noreferrer" className="text-success text-decoration-none">
+                                <i className="mdi mdi-whatsapp me-1"></i>
+                                {currentMember.phone}
+                              </a>
+                            ) : "—"}
+                          </p>
+                        </div>
+                      </Col>
+                      <Col md={3}>
+                        <div>
+                          <label className="form-label text-muted mb-1 small">CPF</label>
+                          <p className="mb-0 fw-semibold fs-6">{currentMember.cpf || currentMember.document || "—"}</p>
+                        </div>
+                      </Col>
+                      <Col md={3}>
+                        <div>
+                          <label className="form-label text-muted mb-1 small">RG</label>
+                          <p className="mb-0 fw-semibold fs-6">{currentMember.rg || currentMember.documentId || "—"}</p>
+                        </div>
+                      </Col>
+                      <Col md={3}>
+                        <div>
+                          <label className="form-label text-muted mb-1 small">Gênero</label>
+                          <p className="mb-0 fw-semibold fs-6 text-capitalize">{currentMember.gender || "—"}</p>
+                        </div>
+                      </Col>
+                      <Col md={3}>
+                        <div>
+                          <label className="form-label text-muted mb-1 small">Data de Nascimento</label>
+                          <p className="mb-0 fw-semibold fs-6">{formatDate(currentMember.birthDate)}</p>
+                        </div>
+                      </Col>
+                      <Col md={4}>
+                        <div>
+                          <label className="form-label text-muted mb-1 small">Data de Cadastro</label>
+                          <p className="mb-0 fw-semibold fs-6">
+                            {formatDate(currentMember.registerDate)}
+                          </p>
+                        </div>
+                      </Col>
+                      <Col md={4}>
+                        <div>
+                          <label className="form-label text-muted mb-1 small">Último Acesso</label>
+                          <p className="mb-0 fw-semibold fs-6">
+                            {formatDate(currentMember.lastAccessDate)}
+                          </p>
+                        </div>
+                      </Col>
+                      <Col md={4}>
+                        <div>
+                          <label className="form-label text-muted mb-1 small">Unidade</label>
+                          <p className="mb-0 fw-semibold fs-6">{currentMember.branchName || "—"}</p>
+                        </div>
+                      </Col>
+                    </Row>
+                  </CardBody>
+                </Card>
 
                 {/* Endereço */}
-                <h5 className="mb-3 mt-4 pt-3 border-top">Endereço</h5>
-                <Row className="g-3">
-                  <Col md={3}>
-                    <div className="mb-3">
-                      <label className="form-label text-muted">CEP</label>
-                      <p className="mb-0 fw-medium">{currentMember.zipCode || "—"}</p>
-                    </div>
-                  </Col>
-                  <Col md={6}>
-                    <div className="mb-3">
-                      <label className="form-label text-muted">Endereço</label>
-                      <p className="mb-0 fw-medium">{currentMember.address || "—"}</p>
-                    </div>
-                  </Col>
-                  <Col md={3}>
-                    <div className="mb-3">
-                      <label className="form-label text-muted">Número</label>
-                      <p className="mb-0 fw-medium">{currentMember.number || "—"}</p>
-                    </div>
-                  </Col>
-                  <Col md={4}>
-                    <div className="mb-3">
-                      <label className="form-label text-muted">Bairro</label>
-                      <p className="mb-0 fw-medium">{currentMember.neighborhood || "—"}</p>
-                    </div>
-                  </Col>
-                  <Col md={4}>
-                    <div className="mb-3">
-                      <label className="form-label text-muted">Cidade</label>
-                      <p className="mb-0 fw-medium">{currentMember.city || "—"}</p>
-                    </div>
-                  </Col>
-                  <Col md={2}>
-                    <div className="mb-3">
-                      <label className="form-label text-muted">Estado</label>
-                      <p className="mb-0 fw-medium">{currentMember.state || "—"}</p>
-                    </div>
-                  </Col>
-                  <Col md={2}>
-                    <div className="mb-3">
-                      <label className="form-label text-muted">País</label>
-                      <p className="mb-0 fw-medium">{currentMember.country || "—"}</p>
-                    </div>
-                  </Col>
-                  <Col md={12}>
-                    <div className="mb-3">
-                      <label className="form-label text-muted">Complemento</label>
-                      <p className="mb-0 fw-medium">{currentMember.complement || "—"}</p>
-                    </div>
-                  </Col>
-                </Row>
+                <Card className="border shadow-none mb-4">
+                  <CardBody>
+                    <h5 className="mb-4">
+                      <i className="mdi mdi-map-marker text-primary me-2"></i>
+                      Endereço
+                    </h5>
+                    <Row className="g-4">
+                      <Col md={3}>
+                        <div>
+                          <label className="form-label text-muted mb-1 small">CEP</label>
+                          <p className="mb-0 fw-semibold fs-6">{currentMember.zipCode || "—"}</p>
+                        </div>
+                      </Col>
+                      <Col md={6}>
+                        <div>
+                          <label className="form-label text-muted mb-1 small">Endereço</label>
+                          <p className="mb-0 fw-semibold fs-6">{currentMember.address || "—"}</p>
+                        </div>
+                      </Col>
+                      <Col md={3}>
+                        <div>
+                          <label className="form-label text-muted mb-1 small">Número</label>
+                          <p className="mb-0 fw-semibold fs-6">{currentMember.number || "—"}</p>
+                        </div>
+                      </Col>
+                      <Col md={4}>
+                        <div>
+                          <label className="form-label text-muted mb-1 small">Bairro</label>
+                          <p className="mb-0 fw-semibold fs-6">{currentMember.neighborhood || "—"}</p>
+                        </div>
+                      </Col>
+                      <Col md={4}>
+                        <div>
+                          <label className="form-label text-muted mb-1 small">Cidade</label>
+                          <p className="mb-0 fw-semibold fs-6">{currentMember.city || "—"}</p>
+                        </div>
+                      </Col>
+                      <Col md={2}>
+                        <div>
+                          <label className="form-label text-muted mb-1 small">Estado</label>
+                          <p className="mb-0 fw-semibold fs-6 text-uppercase">{currentMember.state || "—"}</p>
+                        </div>
+                      </Col>
+                      <Col md={2}>
+                        <div>
+                          <label className="form-label text-muted mb-1 small">País</label>
+                          <p className="mb-0 fw-semibold fs-6">{currentMember.country || "—"}</p>
+                        </div>
+                      </Col>
+                      <Col md={12}>
+                        <div>
+                          <label className="form-label text-muted mb-1 small">Complemento</label>
+                          <p className="mb-0 fw-semibold fs-6">{currentMember.complement || "—"}</p>
+                        </div>
+                      </Col>
+                    </Row>
+                  </CardBody>
+                </Card>
 
                 {/* Responsáveis */}
-                <h5 className="mb-3 mt-4 pt-3 border-top">Responsáveis</h5>
+                <Card className="border shadow-none mb-4">
+                  <CardBody>
+                    <h5 className="mb-4">
+                      <i className="mdi mdi-account-multiple text-primary me-2"></i>
+                      Responsáveis
+                    </h5>
                 {!currentMember.responsibles || currentMember.responsibles.length === 0 ? (
                   <div className="text-center py-4 text-muted">
                     <i className="mdi mdi-account-off display-4" />
@@ -375,6 +401,8 @@ const MembersProfileContent = () => {
                     ))}
                   </Row>
                 )}
+                  </CardBody>
+                </Card>
               </TabPane>
 
               {/* Planos */}

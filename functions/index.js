@@ -11,6 +11,11 @@ const {setGlobalOptions} = require("firebase-functions");
 const {onRequest} = require("firebase-functions/https");
 const logger = require("firebase-functions/logger");
 
+// Callable auth helpers
+const authFunctions = require('./createAuthUser');
+exports.createAuthUser = authFunctions.createAuthUser;
+exports.updateAuthUserPassword = authFunctions.updateAuthUserPassword;
+
 // For cost control, you can set the maximum number of containers that can be
 // running at the same time. This helps mitigate the impact of unexpected
 // traffic spikes by instead downgrading performance. This limit is a

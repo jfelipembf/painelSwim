@@ -84,6 +84,11 @@ const userRoutes = [
     permission: PERMISSIONS.EMPLOYEES_CREATE
   },
   { 
+    path: "/employees/perfil/:id", 
+    component: <EmployeesForm />,
+    // Sem permissão - qualquer usuário autenticado pode ver seu próprio perfil
+  },
+  { 
     path: "/employees/:id/editar", 
     component: <EmployeesForm />,
     permission: PERMISSIONS.EMPLOYEES_EDIT

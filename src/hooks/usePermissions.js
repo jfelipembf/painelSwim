@@ -34,27 +34,18 @@ export const usePermissions = () => {
   
   // Pega as permissões do cargo do usuário
   const userPermissions = useMemo(() => {
-    // Se role é objeto, pega as permissões
-    if (user?.role && typeof user.role === 'object' && user.role.permissions) {
-      return Array.isArray(user.role.permissions) ? user.role.permissions : []
-    }
+    const role = user?.role
     
-    // TEMPORÁRIO: Se role é string (legado), retorna permissões baseadas no cargo
-    if (user?.role && typeof user.role === 'string') {
-      const roleName = user.role.toLowerCase()
-      
-      // Professores têm acesso limitado
-      if (roleName.includes('professor')) {
-        return [
-          'dashboard.view',
-          'dashboard.operational.view',
-          'members.view',
-          'admin.schedule.view',
-          'admin.schedule.edit',
-        ]
-      }
+    // Se role não é um objeto válido, retorna vazio
+    if (!role || typeof role !== 'object') {
+      return []
     }
-    
+
+    // Se tem permissões definidas, retorna
+    if (Array.isArray(role.permissions)) {
+      return role.permissions
+    }
+
     return []
   }, [user])
   
@@ -67,7 +58,8 @@ export const usePermissions = () => {
     if (!permission) return false
     
     // Super admin tem todas as permissões
-    const isSuperAdmin = user?.isSuperAdmin || (user?.role && typeof user.role === 'object' && user.role.isSuperAdmin)
+    const role = user?.role
+    const isSuperAdmin = user?.isSuperAdmin || (role && typeof role === 'object' && role.isSuperAdmin)
     if (isSuperAdmin) return true
     
     return userPermissions.includes(permission)
@@ -82,7 +74,8 @@ export const usePermissions = () => {
     if (!Array.isArray(permissions) || permissions.length === 0) return false
     
     // Super admin tem todas as permissões
-    const isSuperAdmin = user?.isSuperAdmin || (user?.role && typeof user.role === 'object' && user.role.isSuperAdmin)
+    const role = user?.role
+    const isSuperAdmin = user?.isSuperAdmin || (role && typeof role === 'object' && role.isSuperAdmin)
     if (isSuperAdmin) return true
     
     return permissions.some(permission => userPermissions.includes(permission))
@@ -97,7 +90,8 @@ export const usePermissions = () => {
     if (!Array.isArray(permissions) || permissions.length === 0) return false
     
     // Super admin tem todas as permissões
-    const isSuperAdmin = user?.isSuperAdmin || (user?.role && typeof user.role === 'object' && user.role.isSuperAdmin)
+    const role = user?.role
+    const isSuperAdmin = user?.isSuperAdmin || (role && typeof role === 'object' && role.isSuperAdmin)
     if (isSuperAdmin) return true
     
     return permissions.every(permission => userPermissions.includes(permission))
@@ -112,7 +106,8 @@ export const usePermissions = () => {
     if (!resource) return false
     
     // Super admin tem todas as permissões
-    const isSuperAdmin = user?.isSuperAdmin || (user?.role && typeof user.role === 'object' && user.role.isSuperAdmin)
+    const role = user?.role
+    const isSuperAdmin = user?.isSuperAdmin || (role && typeof role === 'object' && role.isSuperAdmin)
     if (isSuperAdmin) return true
     
     // Verifica se tem alguma permissão que começa com o recurso
@@ -129,14 +124,16 @@ export const usePermissions = () => {
     if (!resource || !action) return false
     
     // Super admin tem todas as permissões
-    const isSuperAdmin = user?.isSuperAdmin || (user?.role && typeof user.role === 'object' && user.role.isSuperAdmin)
+    const role = user?.role
+    const isSuperAdmin = user?.isSuperAdmin || (role && typeof role === 'object' && role.isSuperAdmin)
     if (isSuperAdmin) return true
     
     const permission = `${resource}.${action}`
     return userPermissions.includes(permission)
   }
   
-  const isSuperAdmin = user?.isSuperAdmin || (user?.role && typeof user.role === 'object' && user.role.isSuperAdmin) || false
+  const role = user?.role
+  const isSuperAdmin = Boolean(user?.isSuperAdmin || (role && typeof role === 'object' && role.isSuperAdmin))
   
   return {
     userPermissions,

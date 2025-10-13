@@ -6,7 +6,11 @@ import {
   Row,
   Button,
   Badge,
-  ButtonGroup
+  ButtonGroup,
+  UncontrolledDropdown,
+  DropdownToggle,
+  DropdownMenu,
+  DropdownItem
 } from "reactstrap"
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd"
 import SimpleBar from "simplebar-react"
@@ -22,6 +26,7 @@ import LeadModal from "./LeadModal"
 import LeadCard from "./LeadCard"
 import KanbanStats from "../../components/KanbanStats/KanbanStats"
 import StatsModal from "../../components/StatsModal/StatsModal"
+import moment from "moment"
 
 const KanbanComercialBoard = (props) => {
   const { activeKanban, setActiveKanban } = props
@@ -62,6 +67,29 @@ const KanbanComercialBoard = (props) => {
     loadEmployees,
     listLoading: employeesLoading
   } = useEmployees()
+
+  const [selectedMonth, setSelectedMonth] = useState(moment().format("YYYY-MM"))
+
+  const monthOptions = useMemo(() => {
+    const months = []
+    for (let i = 0; i < 12; i++) {
+      const date = moment().subtract(i, "months")
+      months.push({
+        value: date.format("YYYY-MM"),
+        label: date.format("MMMM/YYYY")
+      })
+    }
+    return months
+  }, [])
+
+  const selectedMonthLabel = useMemo(() => {
+    const current = monthOptions.find(month => month.value === selectedMonth)
+    return current?.label || moment(selectedMonth, "YYYY-MM").format("MMMM/YYYY")
+  }, [monthOptions, selectedMonth])
+
+  const handleMonthSelect = useCallback(value => {
+    setSelectedMonth(value)
+  }, [])
 
   // Filtrar apenas professores ativos
   const teachers = employees.filter(emp => {
@@ -219,6 +247,28 @@ const KanbanComercialBoard = (props) => {
                   <div></div>
                 )}
                 <div className="d-flex gap-2">
+                  <UncontrolledDropdown>
+                    <DropdownToggle
+                      color="light"
+                      className="d-inline-flex align-items-center"
+                      caret={false}
+                      title={`Filtrar por mês (${selectedMonthLabel})`}
+                    >
+                      <i className="mdi mdi-calendar-month-outline"></i>
+                    </DropdownToggle>
+                    <DropdownMenu className="dropdown-menu-end">
+                      <h6 className="dropdown-header">Filtrar por mês</h6>
+                      {monthOptions.map(month => (
+                        <DropdownItem
+                          key={month.value}
+                          active={month.value === selectedMonth}
+                          onClick={() => handleMonthSelect(month.value)}
+                        >
+                          {month.label}
+                        </DropdownItem>
+                      ))}
+                    </DropdownMenu>
+                  </UncontrolledDropdown>
                   <Button color="info" outline onClick={() => setStatsModal(true)}>
                     <i className="mdi mdi-chart-box me-1"></i> Estatísticas
                   </Button>
@@ -231,7 +281,7 @@ const KanbanComercialBoard = (props) => {
           </Row>
 
           {/* Estatísticas */}
-          <KanbanStats leads={leads} />
+          <KanbanStats leads={leads} selectedMonth={selectedMonth} />
 
           {listLoading ? (
             <Spinners setLoading={() => {}} />

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react"
+import React, { useEffect, useMemo, useState } from "react"
 import { connect } from "react-redux"
 import { Navigate } from "react-router-dom"
 import { setBreadcrumbItems } from "../../store/actions"
@@ -18,33 +18,41 @@ const Dashboard = (props) => {
   ]
 
   // Verifica permissões
-  const canViewOperational = hasPermission(PERMISSIONS.DASHBOARD_OPERATIONAL_VIEW)
-  const canViewCommercial = hasPermission(PERMISSIONS.DASHBOARD_COMMERCIAL_VIEW)
+  const canViewGeneral = hasPermission(PERMISSIONS.DASHBOARD_VIEW)
+  const canViewOperational = hasPermission(PERMISSIONS.DASHBOARD_OPERATIONAL_VIEW) || canViewGeneral
+  const canViewCommercial = hasPermission(PERMISSIONS.DASHBOARD_COMMERCIAL_VIEW) || canViewGeneral
 
   // Define dashboard padrão baseado em permissões
-  const getDefaultDashboard = () => {
+  const defaultKanban = useMemo(() => {
     if (canViewCommercial) return "comercial"
     if (canViewOperational) return "operacional"
-    return "comercial" // fallback
-  }
+    return "comercial"
+  }, [canViewCommercial, canViewOperational])
 
-  const [activeKanban, setActiveKanban] = useState(getDefaultDashboard())
+  const [activeKanban, setActiveKanban] = useState(defaultKanban)
 
   useEffect(() => {
     props.setBreadcrumbItems("Dashboard", breadcrumbItems)
   }, [])
 
+  useEffect(() => {
+    setActiveKanban(prev => {
+      if (prev === "comercial" && !canViewCommercial && canViewOperational) {
+        return "operacional"
+      }
+      if (prev === "operacional" && !canViewOperational && canViewCommercial) {
+        return "comercial"
+      }
+      if (!canViewOperational && !canViewCommercial) {
+        return defaultKanban
+      }
+      return prev
+    })
+  }, [canViewCommercial, canViewOperational, defaultKanban])
+
   // Se não tem permissão para nenhum dashboard, redireciona
   if (!canViewOperational && !canViewCommercial) {
     return <Navigate to="/profile" replace />
-  }
-
-  // Se está tentando ver um dashboard sem permissão, redireciona para o permitido
-  if (activeKanban === "comercial" && !canViewCommercial && canViewOperational) {
-    setActiveKanban("operacional")
-  }
-  if (activeKanban === "operacional" && !canViewOperational && canViewCommercial) {
-    setActiveKanban("comercial")
   }
 
   return (

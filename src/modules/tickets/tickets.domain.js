@@ -36,6 +36,15 @@ export const mapTicket = (doc) => {
 }
 
 export const buildTicketPayload = (values) => {
+  const collaborator = Array.isArray(values.collaborators) && values.collaborators.length > 0
+    ? values.collaborators[0]
+    : {
+        id: values.collaboratorId,
+        name: values.collaboratorName,
+        phone: values.collaboratorPhone,
+        photo: values.collaboratorPhoto
+      }
+
   return {
     title: values.title?.trim() || "",
     description: values.description?.trim() || "",
@@ -52,8 +61,8 @@ export const buildTicketPayload = (values) => {
       hoursRemaining: null
     },
     assignedTo: values.assignedTo || null,
-    assignedToId: values.assignedToId || null,
-    assignedToName: values.assignedToName || null,
+    assignedToId: values.assignedToId || collaborator?.id || null,
+    assignedToName: values.assignedToName || collaborator?.name || null,
     stage: values.stage || TICKET_STAGES.INBOX,
     status: values.status || TICKET_STATUS.OPEN,
     scheduledFor: values.scheduledFor || null,
@@ -61,9 +70,14 @@ export const buildTicketPayload = (values) => {
     deliveryDate: values.deliveryDate || null,
     deliveryTime: values.deliveryTime || null,
     value: values.value ? parseFloat(values.value) : null,
-    teacherId: values.teacherId || null,
-    teacherName: values.teacherName || null,
-    teacherPhoto: values.teacherPhoto || null,
+    teacherId: values.teacherId || collaborator?.id || null,
+    teacherName: values.teacherName || collaborator?.name || null,
+    teacherPhoto: values.teacherPhoto || collaborator?.photo || null,
+    teacherPhone: values.teacherPhone || collaborator?.phone || null,
+    collaboratorId: collaborator?.id || null,
+    collaboratorName: collaborator?.name || null,
+    collaboratorPhone: collaborator?.phone || null,
+    collaboratorPhoto: collaborator?.photo || null,
     createdBy: values.createdBy || null,
     createdByName: values.createdByName || null,
     createdByPhoto: values.createdByPhoto || null,
@@ -224,18 +238,6 @@ export const isWaiting = (ticket) => {
 /**
  * Verifica se ticket está agendado
  */
-export const isScheduled = (ticket) => {
-  return ticket.stage === TICKET_STAGES.SCHEDULED && ticket.scheduledFor
-}
-
-/**
- * Verifica se ticket deve ser executado hoje
- */
-export const shouldExecuteToday = (ticket) => {
-  if (!isScheduled(ticket)) return false
-  return moment(ticket.scheduledFor).isSame(moment(), 'day')
-}
-
 /**
  * Calcula tempo de resolução
  */

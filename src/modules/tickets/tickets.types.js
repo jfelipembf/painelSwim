@@ -9,7 +9,6 @@ export const TICKET_STAGES = {
   INBOX: "inbox",
   IN_PROGRESS: "em_andamento",
   WAITING: "aguardando",
-  SCHEDULED: "agendado",
   COMPLETED: "concluido"
 }
 
@@ -39,7 +38,6 @@ export const TICKET_STAGE_LABELS = {
   [TICKET_STAGES.WAITING_STUDENT]: "👥 Aguardando Aluno",
   [TICKET_STAGES.WAITING_TEACHER]: "👨‍🏫 Aguardando Professor",
   [TICKET_STAGES.WAITING_MANAGEMENT]: "👔 Aguardando Gerência",
-  [TICKET_STAGES.SCHEDULED]: "📆 Agendado",
   [TICKET_STAGES.BROADCAST]: "📢 Comunicados",
   [TICKET_STAGES.RESOLVED]: "✅ Concluído"
 }
@@ -85,17 +83,9 @@ export const DEFAULT_TICKET_COLUMNS = [
     ]
   },
   { 
-    id: "agendado", 
-    name: "Agendado", 
-    order: 3,
-    description: "Data futura definida",
-    color: "#16a085",
-    icon: "mdi-calendar-clock"
-  },
-  { 
     id: "concluido", 
     name: "Concluído", 
-    order: 4,
+    order: 3,
     description: "Resolvido",
     color: "#27ae60",
     icon: "mdi-check-circle",

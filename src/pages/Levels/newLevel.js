@@ -277,11 +277,12 @@ const NewLevel = ({ setBreadcrumbItems }) => {
                   {/* Status */}
                   <Col md={3}>
                     <FormGroup>
-                      <Label htmlFor="status" className="form-label">
+                      <Label htmlFor="level-status" className="form-label">
                         Status
                       </Label>
                       <Input
-                        id="status"
+                        id="level-status"
+                        name="status"
                         type="select"
                         value={formData.status}
                         onChange={(e) => handleFieldChange('status', e.target.value)}

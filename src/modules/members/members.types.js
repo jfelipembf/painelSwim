@@ -50,8 +50,8 @@ export const MEMBER_PROFILE_DEFAULT = {
   branchName: "",
   accessBlocked: false,
   blockedReason: "",
-  document: "",
-  documentId: "",
+  cpf: "",
+  rg: "",
   maritalStatus: "",
   gender: "",
   birthDate: null,
@@ -92,7 +92,8 @@ export const MEMBER_SUMMARY_DEFAULT = {
   photoUrl: "",
   phone: "",
   email: "",
-  document: "",
+  cpf: "",
+  rg: "",
   activity: "",
 }
 

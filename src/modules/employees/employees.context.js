@@ -91,7 +91,8 @@ export const EmployeesProvider = ({ children }) => {
             authUid = authResult.uid
           } catch (authError) {
             console.error('❌ Erro ao criar usuário no Authentication:', authError)
-            throw new Error(`Erro ao criar acesso: ${authError.message}`)
+            const errorMessage = authError?.message || authError?.code || 'Erro ao criar usuário'
+            throw new Error(`Erro ao criar acesso: ${errorMessage}`)
           }
         }
         
@@ -105,6 +106,7 @@ export const EmployeesProvider = ({ children }) => {
           const mapped = mapEmployeeRecord({ id, ...payload })
           return [...prev, mapped]
         })
+        await loadEmployees()
         showSuccess("Funcionário criado com sucesso.")
         return id
       } catch (err) {
@@ -115,7 +117,7 @@ export const EmployeesProvider = ({ children }) => {
         setSaving(false)
       }
     },
-    [showError, showSuccess]
+    [loadEmployees, showError, showSuccess]
   )
 
   const updateEmployee = useCallback(

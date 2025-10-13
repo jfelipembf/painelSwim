@@ -15,12 +15,11 @@ import {
 import { useFormik } from "formik"
 import * as Yup from "yup"
 
-import PhotoUpload from "../../components/Common/PhotoUpload"
-import { GENDER_OPTIONS } from "../../constants/gender"
 import { MembersProvider, useMembers } from "../../modules/members/members.context"
-import { MEMBER_PROFILE_DEFAULT, MEMBER_RESPONSIBLE_DEFAULT, MEMBER_STATUS } from "../../modules/members/members.types"
+import { MEMBER_PROFILE_DEFAULT, MEMBER_RESPONSIBLE_DEFAULT } from "../../modules/members/members.types"
 import { fetchAddressByCep } from "../../utils/address"
-import { maskCPF, maskRG, maskCEP, maskPhone } from "../../utils/masks"
+import { maskCPF, maskCEP, maskPhone } from "../../utils/masks"
+import MemberFormFields from "./MemberFormFields"
 
 const MembersFormContent = () => {
   const navigate = useNavigate()
@@ -106,7 +105,7 @@ const MembersFormContent = () => {
         phone: Yup.string()
           .matches(/^[0-9]{10,11}$/, "Telefone deve ter 10 ou 11 dígitos")
           .required("Informe o telefone"),
-        document: Yup.string().required("Informe o CPF"),
+        cpf: Yup.string().required("Informe o CPF"),
         status: Yup.string().required("Informe o status"),
       }),
     []
@@ -264,162 +263,18 @@ const MembersFormContent = () => {
                 }}
                 noValidate
               >
-                <Row className="g-3 align-items-start">
-                  <Col xl={3} lg={4} md={5} sm={12}>
-                    <PhotoUpload
-                      label="Foto"
-                      previewUrl={photoPreview || currentMember?.photoUrl || ""}
-                      onFileSelect={handlePhotoSelect}
-                      onRemove={handlePhotoRemove}
-                      disabled={saving}
-                    />
-                  </Col>
-                  <Col xl={9} lg={8} md={7} sm={12}>
-                    <Row className="g-3">
-                      <Col lg={6} md={6} sm={12}>
-                        <Label for="firstName">Primeiro nome</Label>
-                        <Input
-                          id="firstName"
-                          name="firstName"
-                          value={formik.values.firstName}
-                          onChange={formik.handleChange}
-                          onBlur={formik.handleBlur}
-                          invalid={formik.touched.firstName && Boolean(formik.errors.firstName)}
-                        />
-                        <FormFeedback>{formik.errors.firstName}</FormFeedback>
-                      </Col>
-                      <Col lg={6} md={6} sm={12}>
-                        <Label for="lastName">Sobrenome</Label>
-                        <Input
-                          id="lastName"
-                          name="lastName"
-                          value={formik.values.lastName}
-                          onChange={formik.handleChange}
-                          onBlur={formik.handleBlur}
-                          invalid={formik.touched.lastName && Boolean(formik.errors.lastName)}
-                        />
-                        <FormFeedback>{formik.errors.lastName}</FormFeedback>
-                      </Col>
-                      <Col lg={6} md={6} sm={12}>
-                        <Label for="email">E-mail</Label>
-                        <Input
-                          id="email"
-                          name="email"
-                          type="email"
-                          value={formik.values.email}
-                          onChange={formik.handleChange}
-                          onBlur={formik.handleBlur}
-                          invalid={formik.touched.email && Boolean(formik.errors.email)}
-                        />
-                        <FormFeedback>{formik.errors.email}</FormFeedback>
-                      </Col>
-                      <Col lg={6} md={6} sm={12}>
-                        <Label for="phone">Telefone (WhatsApp)</Label>
-                        <Input
-                          id="phone"
-                          name="phone"
-                          type="text"
-                          placeholder="79 99999 9999"
-                          value={formik.values.phone}
-                          onChange={e => {
-                            // Remove tudo que não é número
-                            const value = e.target.value.replace(/\D/g, '')
-                            formik.setFieldValue('phone', value)
-                          }}
-                          onBlur={formik.handleBlur}
-                          invalid={formik.touched.phone && Boolean(formik.errors.phone)}
-                          maxLength="11"
-                        />
-                        <FormFeedback>{formik.errors.phone}</FormFeedback>
-                        <small className="text-muted">Apenas números (DDD + número)</small>
-                      </Col>
-                      <Col lg={6} md={6} sm={12}>
-                        <Label for="gender">Gênero</Label>
-                        <Input
-                          type="select"
-                          id="gender"
-                          name="gender"
-                          value={formik.values.gender}
-                          onChange={formik.handleChange}
-                          onBlur={formik.handleBlur}
-                          invalid={formik.touched.gender && Boolean(formik.errors.gender)}
-                        >
-                          <option value="">Selecione</option>
-                          {GENDER_OPTIONS.map(option => (
-                            <option key={option.value} value={option.value}>
-                              {option.label}
-                            </option>
-                          ))}
-                        </Input>
-                        <FormFeedback>{formik.errors.gender}</FormFeedback>
-                      </Col>
-                      <Col lg={6} md={6} sm={12}>
-                        <Label for="birthDate">Data de nascimento</Label>
-                        <Input
-                          id="birthDate"
-                          name="birthDate"
-                          type="date"
-                          value={formatDateForInput(formik.values.birthDate)}
-                          onChange={formik.handleChange}
-                          onBlur={formik.handleBlur}
-                          invalid={formik.touched.birthDate && Boolean(formik.errors.birthDate)}
-                        />
-                        <FormFeedback>{formik.errors.birthDate}</FormFeedback>
-                      </Col>
-                      <Col lg={6} md={6} sm={12}>
-                        <Label for="status">Status do Cliente</Label>
-                        <Input
-                          type="select"
-                          id="status"
-                          name="status"
-                          value={formik.values.status}
-                          onChange={formik.handleChange}
-                          onBlur={formik.handleBlur}
-                          invalid={formik.touched.status && Boolean(formik.errors.status)}
-                        >
-                          <option value="">Selecione</option>
-                          <option value={MEMBER_STATUS.ACTIVE}>Ativo</option>
-                          <option value={MEMBER_STATUS.INACTIVE}>Inativo</option>
-                          <option value={MEMBER_STATUS.BLOCKED}>Bloqueado</option>
-                          <option value={MEMBER_STATUS.CANCELED}>Cancelado</option>
-                        </Input>
-                        <FormFeedback>{formik.errors.status}</FormFeedback>
-                      </Col>
-                      <Col lg={6} md={6} sm={12}>
-                        <Label for="document">CPF *</Label>
-                        <Input
-                          id="document"
-                          name="document"
-                          value={formik.values.document}
-                          onChange={e => {
-                            formik.setFieldValue("document", maskCPF(e.target.value))
-                          }}
-                          onBlur={formik.handleBlur}
-                          invalid={formik.touched.document && Boolean(formik.errors.document)}
-                          placeholder="000.000.000-00"
-                          maxLength={14}
-                        />
-                        <FormFeedback>{formik.errors.document}</FormFeedback>
-                      </Col>
-                      <Col lg={6} md={6} sm={12}>
-                        <Label for="documentId">RG</Label>
-                        <Input
-                          id="documentId"
-                          name="documentId"
-                          value={formik.values.documentId}
-                          onChange={e => {
-                            formik.setFieldValue("documentId", maskRG(e.target.value))
-                          }}
-                          onBlur={formik.handleBlur}
-                          invalid={formik.touched.documentId && Boolean(formik.errors.documentId)}
-                          placeholder="00.000.000-0"
-                          maxLength={12}
-                        />
-                        <FormFeedback>{formik.errors.documentId}</FormFeedback>
-                      </Col>
-                    </Row>
-                  </Col>
-                </Row>
+                <MemberFormFields
+                  formik={formik}
+                  photoPreview={photoPreview}
+                  currentMember={currentMember}
+                  saving={saving}
+                  cepLoading={cepLoading}
+                  cepError={cepError}
+                  handlePhotoSelect={handlePhotoSelect}
+                  handlePhotoRemove={handlePhotoRemove}
+                  handleCepBlur={handleCepLookup}
+                  formatDateForInput={formatDateForInput}
+                />
 
                 {/* Endereço */}
                 <Row className="g-3 mt-4 pt-3 border-top">

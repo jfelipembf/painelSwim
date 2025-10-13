@@ -36,8 +36,9 @@ export const EMPLOYEE_FORM_DEFAULTS = {
   email: "",
   roleId: "",
   role: null,
-  document: "",
-  documentId: "",
+  cpf: "",
+  rg: "",
+  cref: "",
   cellphone: "",
   gender: "",
   birthday: "",
@@ -52,6 +53,8 @@ export const EMPLOYEE_FORM_DEFAULTS = {
   passport: "",
   photoUrl: "",
   active: true,
+  authUid: "",
+  password: "",
 }
 
 export const mapEmployeeToForm = employee => ({
@@ -61,8 +64,9 @@ export const mapEmployeeToForm = employee => ({
   email: employee?.email || "",
   roleId: employee?.roleId || employee?.role?.id || "",
   role: employee?.role || null,
-  document: employee?.document || "",
-  documentId: employee?.documentId || "",
+  cpf: employee?.cpf || "",
+  rg: employee?.rg || "",
+  cref: employee?.cref || "",
   cellphone: employee?.cellphone || "",
   gender: employee?.gender || "",
   birthday: employee?.birthday || "",
@@ -77,30 +81,42 @@ export const mapEmployeeToForm = employee => ({
   passport: employee?.passport || "",
   photoUrl: employee?.photoUrl || "",
   active: typeof employee?.active === "boolean" ? employee.active : true,
+  authUid: employee?.authUid || "",
+  password: "",
 })
 
 const sanitizeText = value => (value || "").trim()
 
-export const buildEmployeePayload = values => ({
-  name: sanitizeText(values.name),
-  lastName: sanitizeText(values.lastName),
-  email: sanitizeText(values.email),
-  roleId: values.roleId || "",
-  role: values.role || null,
-  document: sanitizeText(values.document),
-  documentId: sanitizeText(values.documentId),
-  cellphone: sanitizeText(values.cellphone),
-  gender: sanitizeText(values.gender),
-  birthday: values.birthday || "",
-  country: sanitizeText(values.country),
-  state: sanitizeText(values.state),
-  city: sanitizeText(values.city),
-  address: sanitizeText(values.address),
-  number: sanitizeText(values.number),
-  neighborhood: sanitizeText(values.neighborhood),
-  complement: sanitizeText(values.complement),
-  zipCode: sanitizeText(values.zipCode),
-  passport: sanitizeText(values.passport),
-  photoUrl: sanitizeText(values.photoUrl),
-  active: !!values.active,
-})
+export const buildEmployeePayload = values => {
+  const payload = {
+    name: sanitizeText(values.name),
+    lastName: sanitizeText(values.lastName),
+    email: sanitizeText(values.email),
+    roleId: values.roleId || "",
+    role: values.role || null,
+    cpf: sanitizeText(values.cpf),
+    rg: sanitizeText(values.rg),
+    cref: sanitizeText(values.cref),
+    cellphone: sanitizeText(values.cellphone),
+    gender: sanitizeText(values.gender),
+    birthday: values.birthday || "",
+    country: sanitizeText(values.country),
+    state: sanitizeText(values.state),
+    city: sanitizeText(values.city),
+    address: sanitizeText(values.address),
+    number: sanitizeText(values.number),
+    neighborhood: sanitizeText(values.neighborhood),
+    complement: sanitizeText(values.complement),
+    zipCode: sanitizeText(values.zipCode),
+    passport: sanitizeText(values.passport),
+    photoUrl: sanitizeText(values.photoUrl),
+    active: !!values.active,
+  }
+
+  const authUid = sanitizeText(values.authUid)
+  if (authUid) {
+    payload.authUid = authUid
+  }
+
+  return payload
+}

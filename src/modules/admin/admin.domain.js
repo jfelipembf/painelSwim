@@ -43,6 +43,10 @@ export const mapAdminRole = record => {
     name: sanitizeString(record.name),
     description: sanitizeString(record.description),
     idArea: record.idArea || null,
+    permissions: Array.isArray(record.permissions)
+      ? record.permissions.map(permission => sanitizeString(permission)).filter(Boolean)
+      : [],
+    isSuperAdmin: toBoolean(record.isSuperAdmin),
     active: toBoolean(record.active),
   }
 }
@@ -113,6 +117,10 @@ export const buildAdminRolePayload = values => {
     name: sanitizeString(values?.name),
     description: sanitizeString(values?.description),
     idArea: values?.idArea || null,
+    permissions: Array.isArray(values?.permissions)
+      ? values.permissions.map(permission => sanitizeString(permission)).filter(Boolean)
+      : [],
+    isSuperAdmin: toBoolean(values?.isSuperAdmin),
     active: toBoolean(values?.active),
   }
 }

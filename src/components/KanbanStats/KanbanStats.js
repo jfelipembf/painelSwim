@@ -3,19 +3,13 @@
  */
 
 import React, { useState, useMemo, useEffect } from 'react'
-import {
-  Card,
-  CardBody,
-  Row,
-  Col,
-  Input,
-  Label
-} from 'reactstrap'
+import { Card, CardBody, Row, Col } from 'reactstrap'
 import moment from 'moment'
 import { LEAD_STAGES } from '../../modules/leads/leads.types'
 
-const KanbanStats = ({ leads }) => {
-  const [selectedMonth, setSelectedMonth] = useState(moment().format('YYYY-MM'))
+const KanbanStats = ({ leads, selectedMonth }) => {
+  const [internalMonth] = useState(moment().format('YYYY-MM'))
+  const effectiveMonth = selectedMonth || internalMonth
   const [currentUser, setCurrentUser] = useState(null)
 
   // Carregar usuário autenticado
@@ -34,16 +28,15 @@ const KanbanStats = ({ leads }) => {
 
   // Filtrar leads pelo mês selecionado e pelo consultor
   const filteredLeads = useMemo(() => {
-    if (!selectedMonth) return []
+    if (!effectiveMonth) return []
     
     // Se não tiver usuário, mostrar todos os leads do mês
     if (!currentUser) {
-      const filtered = leads.filter(lead => {
+      return leads.filter(lead => {
         const leadDate = lead.createdAt?.toDate ? lead.createdAt.toDate() : new Date(lead.createdAt)
         const leadMonth = moment(leadDate).format('YYYY-MM')
-        return leadMonth === selectedMonth
+        return leadMonth === effectiveMonth
       })
-      return filtered
     }
 
     // Verificar se é cargo administrativo
@@ -64,7 +57,7 @@ const KanbanStats = ({ leads }) => {
       const leadDate = lead.createdAt?.toDate ? lead.createdAt.toDate() : new Date(lead.createdAt)
       const leadMonth = moment(leadDate).format('YYYY-MM')
       
-      if (leadMonth !== selectedMonth) return false
+      if (leadMonth !== effectiveMonth) return false
 
       // Se for admin, mostrar todos os leads do mês
       if (isAdmin) return true
@@ -147,38 +140,22 @@ const KanbanStats = ({ leads }) => {
     }).format(value)
   }
 
-  // Gerar lista de meses (últimos 12 meses)
-  const monthOptions = useMemo(() => {
-    const months = []
-    for (let i = 0; i < 12; i++) {
-      const date = moment().subtract(i, 'months')
-      months.push({
-        value: date.format('YYYY-MM'),
-        label: date.format('MMMM/YYYY')
-      })
-    }
-    return months
-  }, [])
+  const monthLabel = useMemo(() => {
+    return effectiveMonth
+      ? moment(effectiveMonth, 'YYYY-MM').format('MMMM/YYYY')
+      : moment().format('MMMM/YYYY')
+  }, [effectiveMonth])
+
+  const valueStyle = { fontSize: '1.45rem', lineHeight: 1.2 }
 
   return (
-    <Row className="mb-3">
-      <Col md={3}>
-        <div className="mb-3">
-          <Label for="month-filter" className="form-label">
-            Filtrar por Mês
-          </Label>
-          <Input
-            id="month-filter"
-            type="select"
-            value={selectedMonth}
-            onChange={(e) => setSelectedMonth(e.target.value)}
-          >
-            {monthOptions.map(month => (
-              <option key={month.value} value={month.value}>
-                {month.label}
-              </option>
-            ))}
-          </Input>
+    <Card className="mb-3">
+      <CardBody>
+        <div className="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+          <div>
+            <h6 className="text-uppercase mb-1 text-muted">Resumo Comercial</h6>
+            <small className="text-muted">Período: {monthLabel}</small>
+          </div>
           {currentUser && (
             <small className="text-muted">
               <i className="mdi mdi-account-circle me-1"></i>
@@ -202,8 +179,6 @@ const KanbanStats = ({ leads }) => {
             </small>
           )}
         </div>
-      </Col>
-      <Col md={9}>
         <Row>
           <Col md={3}>
             <Card className="mini-stat bg-primary" style={{ height: '150px' }}>
@@ -213,7 +188,7 @@ const KanbanStats = ({ leads }) => {
                 </div>
                 <div className="text-white">
                   <h6 className="text-uppercase mb-3 font-size-16 text-white">Geral</h6>
-                  <h2 className="mb-4 text-white">{formatCurrency(totalValue)}</h2>
+                  <h2 className="mb-4 text-white" style={valueStyle}>{formatCurrency(totalValue)}</h2>
                   <span className="badge bg-light text-primary">{totalCount} leads</span>
                 </div>
               </CardBody>
@@ -227,7 +202,7 @@ const KanbanStats = ({ leads }) => {
                 </div>
                 <div className="text-white">
                   <h6 className="text-uppercase mb-3 font-size-16 text-white">Em Negociação</h6>
-                  <h2 className="mb-4 text-white">{formatCurrency(negotiationValue)}</h2>
+                  <h2 className="mb-4 text-white" style={valueStyle}>{formatCurrency(negotiationValue)}</h2>
                   <span className="badge bg-light text-secondary">{negotiationCount} leads</span>
                 </div>
               </CardBody>
@@ -241,7 +216,7 @@ const KanbanStats = ({ leads }) => {
                 </div>
                 <div className="text-white">
                   <h6 className="text-uppercase mb-3 font-size-16 text-white">Vendido</h6>
-                  <h2 className="mb-4 text-white">{formatCurrency(soldValue)}</h2>
+                  <h2 className="mb-4 text-white" style={valueStyle}>{formatCurrency(soldValue)}</h2>
                   <span className="badge bg-light text-primary">{soldCount} leads</span>
                 </div>
               </CardBody>
@@ -255,15 +230,15 @@ const KanbanStats = ({ leads }) => {
                 </div>
                 <div className="text-white">
                   <h6 className="text-uppercase mb-3 font-size-16 text-white">Perdidos</h6>
-                  <h2 className="mb-4 text-white">{formatCurrency(lostValue)}</h2>
+                  <h2 className="mb-4 text-white" style={valueStyle}>{formatCurrency(lostValue)}</h2>
                   <span className="badge bg-light text-secondary">{lostCount} leads</span>
                 </div>
               </CardBody>
             </Card>
           </Col>
         </Row>
-      </Col>
-    </Row>
+      </CardBody>
+    </Card>
   )
 }
 

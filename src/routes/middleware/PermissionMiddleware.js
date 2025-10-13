@@ -51,54 +51,23 @@ const PermissionMiddleware = ({ permission, permissions, requireAll = false, fal
   
   // Pega as permissões do usuário
   const userRole = user?.role
-  const userPermissions = typeof userRole === 'object' ? (userRole?.permissions || []) : []
-  const isSuperAdmin = user?.isSuperAdmin || (typeof userRole === 'object' && userRole?.isSuperAdmin)
+  const userPermissions = (userRole && typeof userRole === 'object') ? (userRole.permissions || []) : []
+  
+  // ✅ VERIFICAÇÃO CORRETA: user.isSuperAdmin OU role.isSuperAdmin
+  const isSuperAdmin = Boolean(
+    user?.isSuperAdmin === true || 
+    (userRole && typeof userRole === 'object' && userRole.isSuperAdmin === true)
+  )
   
   // Super admin tem acesso total
   if (isSuperAdmin) {
     return <>{children}</>
   }
   
-  // TEMPORÁRIO: Se role é string (legado), verifica se é professor
-  // Professores têm acesso a: dashboard, alunos e grade
-  if (typeof userRole === 'string') {
-    const roleName = userRole.toLowerCase()
-    const isTeacher = roleName.includes('professor')
-    
-    if (isTeacher) {
-      // Permissões permitidas para professores com role string
-      const teacherAllowedPermissions = [
-        'dashboard.view',
-        'dashboard.operational.view',
-        'members.view',
-        'admin.schedule.view',
-        'admin.schedule.edit',
-      ]
-      
-      // Se não tem permissão definida, permite (rota sem proteção)
-      if (!permission && !permissions) {
-        return <>{children}</>
-      }
-      
-      // Verifica permissão única
-      if (permission && teacherAllowedPermissions.includes(permission)) {
-        return <>{children}</>
-      }
-      
-      // Verifica múltiplas permissões
-      if (permissions && Array.isArray(permissions)) {
-        const hasAccess = permissions.some(p => teacherAllowedPermissions.includes(p))
-        if (hasAccess) {
-          return <>{children}</>
-        }
-      }
-    }
-    
-    // Se chegou aqui e é role string, bloqueia
-    if (permission || permissions) {
-      console.warn(`⚠️ Usuário com role string sem permissão. Redirecionando para ${fallbackPath}`)
-      return <Navigate to={fallbackPath} replace />
-    }
+  // Se role não existe ou não é um objeto válido, bloqueia acesso
+  if (!userRole || typeof userRole !== 'object') {
+    console.warn(`⚠️ Usuário sem cargo válido. Redirecionando para ${fallbackPath}`)
+    return <Navigate to={fallbackPath} replace />
   }
   
   // Verifica permissão única

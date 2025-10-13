@@ -1,5 +1,5 @@
 import PropTypes from 'prop-types'
-import React, { Suspense } from "react"
+import React, { Suspense, useEffect } from "react"
 
 import { Route, Routes } from "react-router-dom"
 import { connect } from "react-redux"
@@ -23,6 +23,7 @@ import "./assets/scss/theme.scss"
 
 // Import Firebase Configuration file
 import { initFirebaseBackend } from "./helpers/firebase_helper"
+import { adminDb } from "./modules/admin/admin.db"
 
 import fakeBackend from "./helpers/AuthType/fakeBackend"
 
@@ -44,6 +45,21 @@ if (process.env.REACT_APP_DEFAULTAUTH === "firebase") {
 }
 
 const App = props => {
+  
+  // ✅ Garantir que Super Admin existe ao iniciar a aplicação
+  useEffect(() => {
+    const initSuperAdmin = async () => {
+      try {
+        await adminDb.ensureSuperAdminRole()
+      } catch (error) {
+        console.error("Erro ao inicializar Super Admin:", error)
+      }
+    }
+    
+    // Aguardar 1 segundo para garantir que Firebase está inicializado
+    const timer = setTimeout(initSuperAdmin, 1000)
+    return () => clearTimeout(timer)
+  }, [])
 
   function getLayout() {
     let layoutCls = VerticalLayout

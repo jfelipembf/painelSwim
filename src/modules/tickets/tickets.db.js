@@ -142,19 +142,6 @@ export const changeTicketPriority = async (ticketId, newPriority, newSLA) => {
 /**
  * Agenda ticket para data futura
  */
-export const scheduleTicket = async (ticketId, scheduledFor, scheduledTime) => {
-  const { firestore } = getBackend()
-  const ticketRef = doc(firestore, TICKETS_COLLECTION, ticketId)
-  
-  await updateDoc(ticketRef, {
-    scheduledFor,
-    scheduledTime,
-    stage: "agendado",
-    status: "scheduled",
-    updatedAt: serverTimestamp()
-  })
-}
-
 /**
  * Resolve ticket
  */
@@ -360,28 +347,6 @@ export const fetchSLAAlertTickets = async () => {
 /**
  * Busca tickets agendados para hoje
  */
-export const fetchTodayScheduledTickets = async () => {
-  const { firestore } = getBackend()
-  const ticketsRef = collection(firestore, TICKETS_COLLECTION)
-  
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  
-  const tomorrow = new Date(today)
-  tomorrow.setDate(tomorrow.getDate() + 1)
-  
-  const q = query(
-    ticketsRef,
-    where("stage", "==", "agendado"),
-    where("scheduledFor", ">=", today),
-    where("scheduledFor", "<", tomorrow),
-    orderBy("scheduledFor", "asc")
-  )
-  
-  const snapshot = await getDocs(q)
-  return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }))
-}
-
 /**
  * Busca tickets por aluno
  */

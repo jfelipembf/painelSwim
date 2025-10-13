@@ -50,11 +50,35 @@ class FirebaseAuthBackend {
             // Se encontrou o funcionário, adicionar o role e permissões
             if (employeeSnap.exists()) {
               const employeeData = employeeSnap.data()
+              
+              // ✅ Buscar role completo se roleId existir
+              let roleData = employeeData.role || null
+              
+              // Se role for apenas um ID (string), buscar o objeto completo
+              if (employeeData.roleId && typeof employeeData.roleId === 'string') {
+                try {
+                  const roleRef = doc(this.firestore, "roles", employeeData.roleId)
+                  const roleSnap = await getDoc(roleRef)
+                  if (roleSnap.exists()) {
+                    roleData = {
+                      id: roleSnap.id,
+                      ...roleSnap.data()
+                    }
+                  }
+                } catch (roleError) {
+                  console.error("⚠️ Erro ao buscar role:", roleError)
+                }
+              }
+              // Se role já for um objeto, usar diretamente
+              else if (employeeData.role && typeof employeeData.role === 'object') {
+                roleData = employeeData.role
+              }
+              
               userData = {
                 ...userData,
                 ...employeeData, // Inclui todos os dados do employee
-                role: employeeData.role || null,
-                isSuperAdmin: employeeData.isSuperAdmin || employeeData.role?.isSuperAdmin || false
+                role: roleData,
+                isSuperAdmin: employeeData.isSuperAdmin || roleData?.isSuperAdmin || false
               }
             }
             
@@ -248,6 +272,55 @@ class FirebaseAuthBackend {
   getAuthenticatedUser = () => {
     if (!localStorage.getItem("authUser")) return null;
     return JSON.parse(localStorage.getItem("authUser"));
+  };
+
+  /**
+   * Força atualização do usuário logado (busca dados atualizados do Firestore)
+   */
+  refreshAuthenticatedUser = async () => {
+    try {
+      const currentUser = this.auth.currentUser;
+      if (!currentUser) return null;
+
+      const employeeRef = doc(this.firestore, "employees", currentUser.uid);
+      const employeeSnap = await getDoc(employeeRef);
+
+      if (!employeeSnap.exists()) return null;
+
+      const employeeData = employeeSnap.data();
+      
+      // Buscar role completo se roleId existir
+      let roleData = employeeData.role || null;
+      
+      if (employeeData.roleId && typeof employeeData.roleId === 'string') {
+        const roleRef = doc(this.firestore, "roles", employeeData.roleId);
+        const roleSnap = await getDoc(roleRef);
+        if (roleSnap.exists()) {
+          roleData = {
+            id: roleSnap.id,
+            ...roleSnap.data()
+          };
+        }
+      } else if (employeeData.role && typeof employeeData.role === 'object') {
+        roleData = employeeData.role;
+      }
+
+      const userData = {
+        uid: currentUser.uid,
+        email: currentUser.email,
+        displayName: currentUser.displayName,
+        photoURL: currentUser.photoURL,
+        ...employeeData,
+        role: roleData,
+        isSuperAdmin: employeeData.isSuperAdmin || roleData?.isSuperAdmin || false
+      };
+
+      localStorage.setItem("authUser", JSON.stringify(userData));
+      return userData;
+    } catch (error) {
+      console.error("❌ Erro ao atualizar usuário:", error);
+      return null;
+    }
   };
 
   /**

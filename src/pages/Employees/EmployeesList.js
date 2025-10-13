@@ -115,7 +115,7 @@ const EmployeesTable = () => {
                           </td>
                           <td>{employee.fullName}</td>
                           <td>{employee.email}</td>
-                          <td>{employee.role || "—"}</td>
+                          <td>{typeof employee.role === 'string' ? employee.role : employee.role?.name || "—"}</td>
                           <td>
                             <span className={`badge bg-${employee.active ? "success" : "secondary"}`}>
                               {employee.status}

@@ -47,3 +47,8 @@ exports.sendWhatsApp = sendWhatsApp.sendWhatsApp;
 const processCampaignQueue = require('./processCampaignQueue');
 exports.processCampaignQueue = processCampaignQueue.processCampaignQueue;
 exports.processCampaignQueueManual = processCampaignQueue.processCampaignQueueManual;
+
+// Importar e exportar a função de mensagens de aniversário
+const sendBirthdayMessages = require('./sendBirthdayMessages');
+exports.sendBirthdayMessages = sendBirthdayMessages.sendBirthdayMessages;
+exports.sendBirthdayMessagesManual = sendBirthdayMessages.sendBirthdayMessagesManual;

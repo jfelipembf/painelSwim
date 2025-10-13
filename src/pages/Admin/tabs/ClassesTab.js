@@ -98,7 +98,10 @@ const ClassesTab = () => {
 
   // Filtrar professores (employees com role de professor)
   const instructors = useMemo(() => {
-    return employees.filter(emp => emp.role === "professor" || emp.idRole === "professor")
+    return employees.filter(emp => {
+      const roleName = typeof emp.role === 'string' ? emp.role : emp.role?.name || ''
+      return roleName === "professor" || emp.idRole === "professor"
+    })
   }, [employees])
 
   // Filtrar turmas com base nos filtros selecionados

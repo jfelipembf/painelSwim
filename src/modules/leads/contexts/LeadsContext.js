@@ -52,12 +52,16 @@ export const LeadsProvider = ({ children }) => {
       const currentUser = authUser ? JSON.parse(authUser) : null
       
       // Verificar se é cargo administrativo
-      const isAdmin = currentUser && currentUser.role && (
-        currentUser.role.toLowerCase().includes('ceo') ||
-        currentUser.role.toLowerCase().includes('coordenador') ||
-        currentUser.role.toLowerCase().includes('diretor') ||
-        currentUser.role.toLowerCase().includes('admin')
-      )
+      const roleName = typeof currentUser?.role === 'string' 
+        ? currentUser.role 
+        : currentUser?.role?.name || ''
+      
+      const isAdmin = currentUser?.isSuperAdmin || (roleName && (
+        roleName.toLowerCase().includes('ceo') ||
+        roleName.toLowerCase().includes('coordenador') ||
+        roleName.toLowerCase().includes('diretor') ||
+        roleName.toLowerCase().includes('admin')
+      ))
       
       // Se for admin, mostrar todos os leads. Senão, filtrar por consultor
       const filteredLeads = (!currentUser || isAdmin) ? mappedLeads : mappedLeads.filter(lead => {

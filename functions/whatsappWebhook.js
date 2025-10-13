@@ -5,7 +5,6 @@
 const { onRequest } = require('firebase-functions/v2/https')
 const admin = require('firebase-admin')
 const fetch = require('node-fetch')
-const moment = require('moment-timezone')
 const {
   sendText,
   sendPresence,

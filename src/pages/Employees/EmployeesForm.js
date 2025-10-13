@@ -105,7 +105,14 @@ const EmployeesFormContent = () => {
         password: isEdit 
           ? Yup.string().min(6, "Senha deve ter no mínimo 6 caracteres")
           : Yup.string().min(6, "Senha deve ter no mínimo 6 caracteres").required("Informe a senha"),
-        role: Yup.string(),
+        role: Yup.object({
+          id: Yup.string().required(),
+          name: Yup.string().required(),
+          permissions: Yup.array().of(Yup.string()).default([]),
+          isSuperAdmin: Yup.boolean().default(false),
+        })
+          .nullable()
+          .typeError('Selecione um cargo válido'),
         cellphone: Yup.string(),
       }),
     [isEdit]
@@ -274,26 +281,41 @@ const EmployeesFormContent = () => {
                         <FormFeedback>{formik.errors.cellphone}</FormFeedback>
                       </Col>
                       <Col lg={6} md={6} sm={12}>
-                        <Label for="role">Cargo</Label>
+                        <Label for="roleId">Cargo</Label>
                         <Input
                           type="select"
-                          id="role"
-                          name="role"
-                          value={formik.values.role}
-                          onChange={formik.handleChange}
+                          id="roleId"
+                          name="roleId"
+                          value={formik.values.roleId || ''}
+                          onChange={(e) => {
+                            const selectedRoleId = e.target.value
+                            const selectedRole = roles.find(r => r.id === selectedRoleId)
+                            
+                            formik.setFieldValue('roleId', selectedRoleId)
+                            if (selectedRole) {
+                              formik.setFieldValue('role', {
+                                id: selectedRole.id,
+                                name: selectedRole.name,
+                                permissions: selectedRole.permissions || [],
+                                isSuperAdmin: selectedRole.isSuperAdmin || false
+                              })
+                            } else {
+                              formik.setFieldValue('role', null)
+                            }
+                          }}
                           onBlur={formik.handleBlur}
-                          invalid={formik.touched.role && Boolean(formik.errors.role)}
+                          invalid={formik.touched.roleId && Boolean(formik.errors.roleId)}
                         >
                           <option value="">Selecione um cargo</option>
                           {roles
                             .filter(role => role.active)
                             .map(role => (
-                              <option key={role.id} value={role.name}>
+                              <option key={role.id} value={role.id}>
                                 {role.name}
                               </option>
                             ))}
                         </Input>
-                        <FormFeedback>{formik.errors.role}</FormFeedback>
+                        <FormFeedback>{formik.errors.roleId}</FormFeedback>
                       </Col>
                       <Col lg={6} md={6} sm={12}>
                         <Label for="birthday">Data de nascimento</Label>

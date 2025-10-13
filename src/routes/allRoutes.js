@@ -1,5 +1,6 @@
 import React, { lazy } from "react"
 import { Navigate } from "react-router-dom"
+import { PERMISSIONS } from "../constants/permissions"
 
 // Profile
 import UserProfile from "../pages/Authentication/user-profile"
@@ -17,15 +18,16 @@ import Register1 from "../pages/AuthenticationInner/Register"
 import Recoverpw from "../pages/AuthenticationInner/Recoverpw"
 import LockScreen from "../pages/AuthenticationInner/auth-lock-screen"
 
-// Dashboard
-import Dashboard from "../pages/Dashboard/index"
-
-
 //Extra Pages
 import Pages404 from "../pages/Extra Pages/pages-404"
 import Pages500 from "../pages/Extra Pages/pages-500"
 
+// Dashboard
+import Dashboard from "../pages/Dashboard/index"
+
 // Lazy Loading - Páginas principais
+const KanbanOperacional = lazy(() => import("../pages/KanbanOperacional"))
+const KanbanComercial = lazy(() => import("../pages/KanbanComercial"))
 const EmployeesList = lazy(() => import("../pages/Employees/EmployeesList"))
 const EmployeesForm = lazy(() => import("../pages/Employees/EmployeesForm"))
 const MembersList = lazy(() => import("../pages/Members/MembersList"))
@@ -39,28 +41,134 @@ const ClassScheduleGrid = lazy(() => import("../pages/ClassSessions/ClassSchedul
 const ManagementPage = lazy(() => import("../pages/Management/ManagementPage"))
 
 const userRoutes = [
-  { path: "/dashboard", component: <Dashboard /> },
+  // Dashboard Principal - Redireciona automaticamente
+  { 
+    path: "/dashboard", 
+    component: <Dashboard />,
+    permissions: [
+      PERMISSIONS.DASHBOARD_VIEW,
+      PERMISSIONS.DASHBOARD_OPERATIONAL_VIEW,
+      PERMISSIONS.DASHBOARD_COMMERCIAL_VIEW,
+    ]
+  },
 
-  // // //profile
-  { path: "/profile", component: <UserProfile /> },
+  // Dashboard Operacional
+  { 
+    path: "/dashboard/operational", 
+    component: <KanbanOperacional />,
+    permission: PERMISSIONS.DASHBOARD_OPERATIONAL_VIEW
+  },
 
-  { path: "/employees", component: <EmployeesList /> },
-  { path: "/employees/novo", component: <EmployeesForm /> },
-  { path: "/employees/:id/editar", component: <EmployeesForm /> },
-  { path: "/employees/:id", component: <EmployeesForm /> },
-  { path: "/members", component: <MembersList /> },
-  { path: "/members/novo", component: <MembersForm /> },
-  { path: "/members/perfil/:id", component: <MembersProfile /> },
-  { path: "/members/editar/:id", component: <MembersForm /> },
-  { path: "/activities", component: <ActivitiesList /> },
-  { path: "/activities/novo", component: <ActivitiesForm /> },
-  { path: "/activities/perfil/:id", component: <ActivitiesProfile /> },
-  { path: "/activities/editar/:id", component: <ActivitiesForm /> },
-  { path: "/admin", component: <AdminManagement /> },
-  { path: "/admin/schedule", component: <ClassScheduleGrid /> },
-  { path: "/management", component: <ManagementPage /> },
+  // Dashboard Comercial
+  { 
+    path: "/dashboard/commercial", 
+    component: <KanbanComercial />,
+    permission: PERMISSIONS.DASHBOARD_COMMERCIAL_VIEW
+  },
 
-  // this route should be at the end of all other routes
+  // Profile - Todos podem acessar
+  { 
+    path: "/profile", 
+    component: <UserProfile /> 
+  },
+
+  // Colaboradores
+  { 
+    path: "/employees", 
+    component: <EmployeesList />,
+    permission: PERMISSIONS.EMPLOYEES_VIEW
+  },
+  { 
+    path: "/employees/novo", 
+    component: <EmployeesForm />,
+    permission: PERMISSIONS.EMPLOYEES_CREATE
+  },
+  { 
+    path: "/employees/:id/editar", 
+    component: <EmployeesForm />,
+    permission: PERMISSIONS.EMPLOYEES_EDIT
+  },
+  { 
+    path: "/employees/:id", 
+    component: <EmployeesForm />,
+    permission: PERMISSIONS.EMPLOYEES_VIEW
+  },
+  
+  // Alunos
+  { 
+    path: "/members", 
+    component: <MembersList />,
+    permission: PERMISSIONS.MEMBERS_VIEW
+  },
+  { 
+    path: "/members/novo", 
+    component: <MembersForm />,
+    permission: PERMISSIONS.MEMBERS_CREATE
+  },
+  { 
+    path: "/members/perfil/:id", 
+    component: <MembersProfile />,
+    permission: PERMISSIONS.MEMBERS_VIEW
+  },
+  { 
+    path: "/members/editar/:id", 
+    component: <MembersForm />,
+    permission: PERMISSIONS.MEMBERS_EDIT
+  },
+  
+  // Atividades
+  { 
+    path: "/activities", 
+    component: <ActivitiesList />,
+    permission: PERMISSIONS.ACTIVITIES_VIEW
+  },
+  { 
+    path: "/activities/novo", 
+    component: <ActivitiesForm />,
+    permission: PERMISSIONS.ACTIVITIES_CREATE
+  },
+  { 
+    path: "/activities/perfil/:id", 
+    component: <ActivitiesProfile />,
+    permission: PERMISSIONS.ACTIVITIES_VIEW
+  },
+  { 
+    path: "/activities/editar/:id", 
+    component: <ActivitiesForm />,
+    permission: PERMISSIONS.ACTIVITIES_EDIT
+  },
+  
+  // Administrativo - Qualquer permissão admin permite acesso
+  { 
+    path: "/admin", 
+    component: <AdminManagement />,
+    permissions: [
+      PERMISSIONS.ADMIN_AREAS_VIEW,
+      PERMISSIONS.ADMIN_ROLES_VIEW,
+      PERMISSIONS.ADMIN_SERVICES_VIEW,
+      PERMISSIONS.ADMIN_PRODUCTS_VIEW,
+      PERMISSIONS.ADMIN_CLASSES_VIEW,
+      PERMISSIONS.ADMIN_LEVELS_VIEW,
+    ]
+  },
+  { 
+    path: "/admin/schedule", 
+    component: <ClassScheduleGrid />,
+    permission: PERMISSIONS.ADMIN_SCHEDULE_VIEW
+  },
+  
+  // Gerencial - Qualquer permissão gerencial permite acesso
+  { 
+    path: "/management", 
+    component: <ManagementPage />,
+    permissions: [
+      PERMISSIONS.MANAGEMENT_EVALUATIONS_VIEW,
+      PERMISSIONS.MANAGEMENT_CAMPAIGNS_VIEW,
+      PERMISSIONS.MANAGEMENT_CONTRACTS_VIEW,
+    ]
+  },
+
+  // Rota padrão - Redireciona para dashboard
   {
     path: "/",
     exact: true,

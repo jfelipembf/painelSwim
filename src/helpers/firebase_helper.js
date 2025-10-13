@@ -33,7 +33,7 @@ class FirebaseAuthBackend {
 
       onAuthStateChanged(this.auth, async user => {
         if (user) {
-          // Buscar dados do funcionário no Firestore para pegar o role
+          // Buscar dados do funcionário no Firestore para pegar o role e permissões
           try {
             const employeeRef = doc(this.firestore, "employees", user.uid)
             const employeeSnap = await getDoc(employeeRef)
@@ -43,13 +43,19 @@ class FirebaseAuthBackend {
               email: user.email,
               displayName: user.displayName,
               photoURL: user.photoURL,
-              role: null
+              role: null,
+              isSuperAdmin: false
             }
             
-            // Se encontrou o funcionário, adicionar o role
+            // Se encontrou o funcionário, adicionar o role e permissões
             if (employeeSnap.exists()) {
               const employeeData = employeeSnap.data()
-              userData.role = employeeData.role || null
+              userData = {
+                ...userData,
+                ...employeeData, // Inclui todos os dados do employee
+                role: employeeData.role || null,
+                isSuperAdmin: employeeData.isSuperAdmin || employeeData.role?.isSuperAdmin || false
+              }
             }
             
             localStorage.setItem("authUser", JSON.stringify(userData))
@@ -61,7 +67,8 @@ class FirebaseAuthBackend {
               email: user.email,
               displayName: user.displayName,
               photoURL: user.photoURL,
-              role: null
+              role: null,
+              isSuperAdmin: false
             }))
           }
         } else {

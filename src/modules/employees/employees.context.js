@@ -17,6 +17,7 @@ import {
 import {
   mapEmployees,
   mapEmployeeToForm,
+  mapEmployeeRecord,
   buildEmployeePayload,
 } from "./employees.domain"
 import { useToast } from "../../hooks/ui/useToast"
@@ -38,10 +39,7 @@ export const EmployeesProvider = ({ children }) => {
       setListLoading(true)
       setError(null)
       const response = await fetchEmployees()
-      
-      // Verificar se response tem a estrutura nova (com items) ou antiga (array direto)
       const records = response.items ? response.items : (Array.isArray(response) ? response : [])
-      
       setEmployees(mapEmployees(records))
     } catch (err) {
       setError(err)
@@ -91,7 +89,6 @@ export const EmployeesProvider = ({ children }) => {
               role: values.role
             })
             authUid = authResult.uid
-            console.log('✅ Usuário criado no Authentication:', authUid)
           } catch (authError) {
             console.error('❌ Erro ao criar usuário no Authentication:', authError)
             throw new Error(`Erro ao criar acesso: ${authError.message}`)
@@ -100,13 +97,14 @@ export const EmployeesProvider = ({ children }) => {
         
         // 2. Criar funcionário no Firestore
         const payload = buildEmployeePayload(values)
-        // Adicionar UID do Authentication ao payload
         if (authUid) {
           payload.authUid = authUid
         }
-        
         const id = await createEmployeeRequest(payload)
-        await loadEmployees()
+        setEmployees(prev => {
+          const mapped = mapEmployeeRecord({ id, ...payload })
+          return [...prev, mapped]
+        })
         showSuccess("Funcionário criado com sucesso.")
         return id
       } catch (err) {
@@ -117,7 +115,7 @@ export const EmployeesProvider = ({ children }) => {
         setSaving(false)
       }
     },
-    [loadEmployees, showError, showSuccess]
+    [showError, showSuccess]
   )
 
   const updateEmployee = useCallback(
@@ -133,7 +131,6 @@ export const EmployeesProvider = ({ children }) => {
               uid: values.authUid,
               password: values.password
             })
-            console.log('✅ Senha atualizada no Authentication')
           } catch (authError) {
             console.error('❌ Erro ao atualizar senha:', authError)
             throw new Error(`Erro ao atualizar senha: ${authError.message}`)
@@ -143,7 +140,13 @@ export const EmployeesProvider = ({ children }) => {
         // 2. Atualizar funcionário no Firestore
         const payload = buildEmployeePayload(values)
         await updateEmployeeRequest(employeeId, payload)
-        await loadEmployees()
+        setEmployees(prev =>
+          prev.map(employee =>
+            employee.id === employeeId
+              ? mapEmployeeRecord({ id: employeeId, ...payload })
+              : employee
+          )
+        )
         showSuccess("Funcionário atualizado com sucesso.")
       } catch (err) {
         setError(err)

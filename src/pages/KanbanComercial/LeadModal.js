@@ -61,9 +61,11 @@ const LeadModal = ({
   }, [loadContracts])
 
   // Filtrar apenas professores ativos e contratos ativos
-  const teachers = employees.filter(emp => 
-    emp.role?.toLowerCase().includes('professor') && emp.active
-  )
+  const teachers = employees.filter(emp => {
+    if (!emp.active) return false
+    const roleName = typeof emp.role === 'string' ? emp.role : emp.role?.name || ''
+    return roleName.toLowerCase().includes('professor')
+  })
   
   const activeContracts = contracts.filter(contract => contract.active)
 

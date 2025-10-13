@@ -98,15 +98,21 @@ const ToastProviderComponent = ({ children }) => {
     [show]
   )
 
+  const showWarning = useCallback(
+    (message, options = {}) => show(message, { ...options, status: "warning", duration: options.duration ?? 5000 }),
+    [show]
+  )
+
   const value = useMemo(
     () => ({
       show,
       showSuccess,
       showError,
       showInfo,
+      showWarning,
       dismiss,
     }),
-    [dismiss, show, showError, showInfo, showSuccess]
+    [dismiss, show, showError, showInfo, showSuccess, showWarning]
   )
 
   return (

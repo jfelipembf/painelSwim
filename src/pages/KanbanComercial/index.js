@@ -64,9 +64,11 @@ const KanbanComercialBoard = (props) => {
   } = useEmployees()
 
   // Filtrar apenas professores ativos
-  const teachers = employees.filter(emp => 
-    emp.role?.toLowerCase().includes('professor') && emp.active
-  )
+  const teachers = employees.filter(emp => {
+    if (!emp.active) return false
+    const roleName = typeof emp.role === 'string' ? emp.role : emp.role?.name || ''
+    return roleName.toLowerCase().includes('professor')
+  })
 
   const [modal, setModal] = useState(false)
   const [isEdit, setIsEdit] = useState(false)

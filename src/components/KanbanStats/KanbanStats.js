@@ -47,12 +47,16 @@ const KanbanStats = ({ leads }) => {
     }
 
     // Verificar se é cargo administrativo
-    const isAdmin = currentUser.role && (
-      currentUser.role.toLowerCase().includes('ceo') ||
-      currentUser.role.toLowerCase().includes('coordenador') ||
-      currentUser.role.toLowerCase().includes('diretor') ||
-      currentUser.role.toLowerCase().includes('admin')
-    )
+    const roleName = typeof currentUser.role === 'string' 
+      ? currentUser.role 
+      : currentUser.role?.name || ''
+    
+    const isAdmin = currentUser.isSuperAdmin || (roleName && (
+      roleName.toLowerCase().includes('ceo') ||
+      roleName.toLowerCase().includes('coordenador') ||
+      roleName.toLowerCase().includes('diretor') ||
+      roleName.toLowerCase().includes('admin')
+    ))
 
     // Filtrar por mês e consultor (exceto se for admin)
     const filtered = leads.filter(lead => {
@@ -178,12 +182,23 @@ const KanbanStats = ({ leads }) => {
           {currentUser && (
             <small className="text-muted">
               <i className="mdi mdi-account-circle me-1"></i>
-              {currentUser.role && (
-                currentUser.role.toLowerCase().includes('ceo') ||
-                currentUser.role.toLowerCase().includes('coordenador') ||
-                currentUser.role.toLowerCase().includes('diretor') ||
-                currentUser.role.toLowerCase().includes('admin')
-              ) ? 'Todas as vendas' : 'Minhas vendas'}
+              {(() => {
+                if (!currentUser) return 'Todas as vendas'
+                if (currentUser.isSuperAdmin) return 'Todas as vendas'
+                
+                const roleName = typeof currentUser.role === 'string' 
+                  ? currentUser.role 
+                  : currentUser.role?.name || ''
+                
+                const isAdmin = roleName && (
+                  roleName.toLowerCase().includes('ceo') ||
+                  roleName.toLowerCase().includes('coordenador') ||
+                  roleName.toLowerCase().includes('diretor') ||
+                  roleName.toLowerCase().includes('admin')
+                )
+                
+                return isAdmin ? 'Todas as vendas' : 'Minhas vendas'
+              })()}
             </small>
           )}
         </div>

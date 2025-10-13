@@ -10,6 +10,7 @@ import { userRoutes, authRoutes } from "./routes/allRoutes"
 
 // Import all middleware
 import Authmiddleware from "./routes/middleware/Authmiddleware"
+import PermissionMiddleware from "./routes/middleware/PermissionMiddleware"
 
 // layouts Format
 import VerticalLayout from "./components/VerticalLayout/"
@@ -90,8 +91,13 @@ const App = props => {
             path={route.path}
             element={
               <Authmiddleware>
-                <Layout>{route.component}</Layout>
-                </Authmiddleware>              
+                <PermissionMiddleware 
+                  permission={route.permission} 
+                  permissions={route.permissions}
+                >
+                  <Layout>{route.component}</Layout>
+                </PermissionMiddleware>
+              </Authmiddleware>              
             }
           />
         ))}

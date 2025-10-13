@@ -27,6 +27,8 @@ export const ADMIN_ROLE_DEFAULT = {
   name: "",
   description: "",
   idArea: null,
+  permissions: [],      // ✅ Array de permissões do cargo
+  isSuperAdmin: false,  // ✅ Flag para super admin (tem todas as permissões)
   active: true,
 }
 

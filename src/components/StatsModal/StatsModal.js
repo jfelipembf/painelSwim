@@ -45,12 +45,19 @@ const StatsModal = ({ isOpen, toggle, leads, employees }) => {
 
   // Verificar se é admin
   const isAdmin = useMemo(() => {
-    return currentUser && currentUser.role && (
-      currentUser.role.toLowerCase().includes('ceo') ||
-      currentUser.role.toLowerCase().includes('coordenador') ||
-      currentUser.role.toLowerCase().includes('diretor') ||
-      currentUser.role.toLowerCase().includes('gerente') ||
-      currentUser.role.toLowerCase().includes('admin')
+    if (!currentUser) return false
+    if (currentUser.isSuperAdmin) return true
+    
+    const roleName = typeof currentUser.role === 'string' 
+      ? currentUser.role 
+      : currentUser.role?.name || ''
+    
+    return roleName && (
+      roleName.toLowerCase().includes('ceo') ||
+      roleName.toLowerCase().includes('coordenador') ||
+      roleName.toLowerCase().includes('diretor') ||
+      roleName.toLowerCase().includes('gerente') ||
+      roleName.toLowerCase().includes('admin')
     )
   }, [currentUser])
 
@@ -159,9 +166,11 @@ const StatsModal = ({ isOpen, toggle, leads, employees }) => {
 
   // Filtrar consultores ativos
   const consultants = useMemo(() => {
-    return employees.filter(emp => 
-      emp.active && emp.role && emp.role.toLowerCase().includes('consultor')
-    )
+    return employees.filter(emp => {
+      if (!emp.active) return false
+      const roleName = typeof emp.role === 'string' ? emp.role : emp.role?.name || ''
+      return roleName.toLowerCase().includes('consultor')
+    })
   }, [employees])
 
   const toggleTab = (tab) => {

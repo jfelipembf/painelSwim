@@ -17,6 +17,7 @@ import { useFormik } from "formik"
 import * as Yup from "yup"
 
 import ConfirmDeleteModal from "../../../components/Common/ConfirmDeleteModal"
+import PermissionsSelector from "../../../components/Common/PermissionsSelector"
 import { useAdmin } from "../../../modules/admin/admin.context"
 import { ADMIN_ROLE_DEFAULT, ADMIN_ROLE_TABLE_COLUMNS } from "../../../modules/admin/admin.types"
 
@@ -112,10 +113,13 @@ const RolesTab = () => {
 
   return (
     <Row className="g-4">
+      {/* Lista de Cargos */}
       <Col lg={7}>
         <Card className="h-100">
           <CardBody>
-            <h5 className="mb-3">Cargos cadastrados</h5>
+            <div className="d-flex justify-content-between align-items-center mb-3">
+              <h5 className="mb-0">Cargos cadastrados</h5>
+            </div>
             <div className="table-responsive">
               <Table className="table align-middle table-nowrap">
                 <thead className="table-light">
@@ -142,11 +146,23 @@ const RolesTab = () => {
                   ) : (
                     roles.map(role => (
                       <tr key={role.id}>
-                        <td>{role.name || "—"}</td>
+                        <td>
+                          {role.name || "—"}
+                          {role.isSuperAdmin && (
+                            <Badge color="warning" className="ms-2" pill>
+                              Super Admin
+                            </Badge>
+                          )}
+                        </td>
                         <td>{role.description || "—"}</td>
                         <td>{areas.find(area => area.id === role.idArea)?.name || "—"}</td>
                         <td>
                           <StatusBadge active={role.active} />
+                          {!role.isSuperAdmin && role.permissions && (
+                            <div className="text-muted small mt-1">
+                              {role.permissions.length} permissões
+                            </div>
+                          )}
                         </td>
                         <td className="text-end">
                           <div className="d-flex justify-content-end gap-2">
@@ -176,6 +192,7 @@ const RolesTab = () => {
         </Card>
       </Col>
 
+      {/* Formulário de Cargo */}
       <Col lg={5}>
         <Card className="h-100">
           <CardBody>
@@ -235,6 +252,20 @@ const RolesTab = () => {
                 </Input>
               </div>
 
+              <div className="form-check form-switch mb-3">
+                <Input
+                  type="checkbox"
+                  className="form-check-input"
+                  id="role-super-admin"
+                  name="isSuperAdmin"
+                  checked={formik.values.isSuperAdmin}
+                  onChange={formik.handleChange}
+                />
+                <Label className="form-check-label" htmlFor="role-super-admin">
+                  Super Admin (acesso total)
+                </Label>
+              </div>
+
               <div className="form-check form-switch mb-4">
                 <Input
                   type="checkbox"
@@ -248,6 +279,24 @@ const RolesTab = () => {
                   Ativo
                 </Label>
               </div>
+
+              {/* Seletor de Permissões */}
+              {!formik.values.isSuperAdmin && (
+                <div className="mb-4">
+                  <PermissionsSelector
+                    selectedPermissions={formik.values.permissions || []}
+                    onChange={(permissions) => formik.setFieldValue('permissions', permissions)}
+                    disabled={saving}
+                  />
+                </div>
+              )}
+
+              {formik.values.isSuperAdmin && (
+                <div className="alert alert-info mb-4">
+                  <i className="mdi mdi-information me-2" />
+                  Super Admin tem acesso total a todas as funcionalidades do sistema.
+                </div>
+              )}
 
               <div className="d-flex gap-2">
                 <Button type="submit" color="primary" disabled={saving}>

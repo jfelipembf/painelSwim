@@ -20,8 +20,10 @@ import {
 import EvaluationsTab from "./tabs/EvaluationsTab"
 import CampaignsTab from "./tabs/CampaignsTab"
 import ContractsTab from "./tabs/ContractsTab"
+import MarketingTab from "./tabs/MarketingTab"
 import { CampaignsProvider } from "../../modules/campaigns/campaigns.context"
 import { ContractsProvider } from "../../modules/contracts/contracts.context"
+import { MarketingProvider } from "../../modules/marketing/marketing.context"
 
 const ManagementPage = () => {
   const [activeTab, setActiveTab] = useState("evaluations")
@@ -75,6 +77,15 @@ const ManagementPage = () => {
                     <i className="mdi mdi-file-document me-1" /> Contratos
                   </NavLink>
                 </NavItem>
+                <NavItem>
+                  <NavLink
+                    style={{ cursor: "pointer" }}
+                    className={classnames({ active: activeTab === "marketing" })}
+                    onClick={() => handleTabChange("marketing")}
+                  >
+                    <i className="mdi mdi-bullhorn-variant me-1" /> Marketing
+                  </NavLink>
+                </NavItem>
               </Nav>
 
               <TabContent activeTab={activeTab} className="pt-4">
@@ -88,6 +99,11 @@ const ManagementPage = () => {
                   <ContractsProvider>
                     <ContractsTab />
                   </ContractsProvider>
+                </TabPane>
+                <TabPane tabId="marketing">
+                  <MarketingProvider>
+                    <MarketingTab />
+                  </MarketingProvider>
                 </TabPane>
               </TabContent>
             </CardBody>

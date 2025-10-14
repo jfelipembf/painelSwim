@@ -8,6 +8,7 @@ import {
   Spinner,
 } from "reactstrap"
 import PhotoUpload from "../../components/Common/PhotoUpload"
+import ToggleSwitch from "../../components/Common/ToggleSwitch"
 import { GENDER_OPTIONS } from "../../constants/gender"
 import { maskCPF, maskRG, maskCREF, maskCEP, maskPhone } from "../../utils/masks"
 
@@ -35,6 +36,23 @@ const EmployeeFormFields = ({
           onRemove={handlePhotoRemove}
           disabled={saving}
         />
+
+        <div className="mt-3">
+          <Label className="form-label d-block" htmlFor="employee-status-toggle">Status</Label>
+          <ToggleSwitch
+            id="employee-status-toggle"
+            checked={!!formik.values.active}
+            onChange={(next) => {
+              formik.setFieldValue("active", next)
+              formik.setFieldTouched("active", true, false)
+            }}
+            disabled={saving}
+            labelRight={formik.values.active ? "Ativo" : "Inativo"}
+          />
+          <small className="text-muted d-block mt-1">
+            Desligue para impedir acessos e ocultar o colaborador das listagens.
+          </small>
+        </div>
       </Col>
 
       {/* Campos do Formulário */}
@@ -393,4 +411,3 @@ const EmployeeFormFields = ({
 }
 
 export default EmployeeFormFields
-

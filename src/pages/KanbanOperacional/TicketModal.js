@@ -32,14 +32,14 @@ const TicketModal = ({
   saving,
   onSubmit
 }) => {
-  const { employees, loadEmployees, listLoading } = useEmployees()
+  const { employees, loadEmployees, listLoading, employeesLoaded } = useEmployees()
 
   // Carregar colaboradores ao abrir modal
   useEffect(() => {
-    if (isOpen && employees.length === 0) {
+    if (isOpen && !employeesLoaded) {
       loadEmployees()
     }
-  }, [isOpen, employees.length, loadEmployees])
+  }, [isOpen, employeesLoaded, loadEmployees])
 
   const activeCollaborators = useMemo(() => {
     return employees.filter(emp => emp.active)

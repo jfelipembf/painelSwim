@@ -203,7 +203,7 @@ const ContractsTab = () => {
                   id="contract-name"
                   name="name"
                   type="text"
-                  value={formik.values.name}
+                  value={formik.values.name ?? ''}
                   onChange={formik.handleChange}
                   onBlur={formik.handleBlur}
                   invalid={formik.touched.name && Boolean(formik.errors.name)}
@@ -220,7 +220,7 @@ const ContractsTab = () => {
                       id="contract-duration"
                       name="duration"
                       type="number"
-                      value={formik.values.duration}
+                      value={formik.values.duration ?? ''}
                       onChange={formik.handleChange}
                       onBlur={formik.handleBlur}
                       invalid={formik.touched.duration && Boolean(formik.errors.duration)}
@@ -236,7 +236,7 @@ const ContractsTab = () => {
                       id="contract-duration-unit"
                       name="durationUnit"
                       type="select"
-                      value={formik.values.durationUnit}
+                      value={formik.values.durationUnit ?? ''}
                       onChange={formik.handleChange}
                     >
                       <option value="days">Dias</option>
@@ -254,7 +254,7 @@ const ContractsTab = () => {
                   name="value"
                   type="number"
                   step="0.01"
-                  value={formik.values.value}
+                  value={formik.values.value ?? ''}
                   onChange={formik.handleChange}
                   onBlur={formik.handleBlur}
                   invalid={formik.touched.value && Boolean(formik.errors.value)}

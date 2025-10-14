@@ -15,7 +15,7 @@ import {
 import { useFormik } from "formik"
 import * as Yup from "yup"
 
-import { MembersProvider, useMembers } from "../../modules/members/members.context"
+import { useMembers } from "../../modules/members/members.context"
 import { MEMBER_PROFILE_DEFAULT, MEMBER_RESPONSIBLE_DEFAULT } from "../../modules/members/members.types"
 import { fetchAddressByCep } from "../../utils/address"
 import { maskCPF, maskCEP, maskPhone } from "../../utils/masks"
@@ -534,10 +534,4 @@ const MembersFormContent = () => {
   )
 }
 
-const MembersForm = () => (
-  <MembersProvider>
-    <MembersFormContent />
-  </MembersProvider>
-)
-
-export default MembersForm
+export default MembersFormContent

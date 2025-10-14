@@ -13,6 +13,7 @@ const EmployeesTable = () => {
   const {
     employees,
     listLoading,
+    employeesLoaded,
     loadEmployees,
     deleteEmployee,
     error,
@@ -22,11 +23,13 @@ const EmployeesTable = () => {
   const [deleting, setDeleting] = useState(false)
 
   useEffect(() => {
-    loadEmployees()
+    if (!employeesLoaded) {
+      loadEmployees()
+    }
     return () => {
       resetError()
     }
-  }, [loadEmployees, resetError])
+  }, [employeesLoaded, loadEmployees, resetError])
 
   const tableColumns = useMemo(() => EMPLOYEE_TABLE_COLUMNS, [])
   const activeEmployees = useMemo(

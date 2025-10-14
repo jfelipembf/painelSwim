@@ -19,7 +19,7 @@ import "./MemberEnrollmentsTab.scss"
 import { ClassEnrollmentsProvider, useClassEnrollments } from "../../../modules/classEnrollments/classEnrollments.context"
 import { AdminProvider, useAdmin } from "../../../modules/admin/admin.context"
 import { ActivitiesProvider, useActivities } from "../../../modules/activities/activities.context"
-import { EmployeesProvider, useEmployees } from "../../../modules/employees/employees.context"
+import { useEmployees } from "../../../modules/employees/employees.context"
 import { ClassSessionsProvider, useClassSessions } from "../../../modules/classSessions/classSessions.context"
 import { ENROLLMENT_STATUS_LABELS, ENROLLMENT_ORIGIN_LABELS } from "../../../constants/activityStatus"
 import { useScheduleGrid } from "../../../hooks/ui/useScheduleGrid"
@@ -31,7 +31,7 @@ const MemberEnrollmentsContent = ({ memberId }) => {
   const { enrollments, loadEnrollments, enroll, cancelEnrollment, saving } = useClassEnrollments()
   const { classes, areas, loadClasses, loadAreas } = useAdmin()
   const { activities, loadActivities } = useActivities()
-  const { employees, loadEmployees } = useEmployees()
+  const { employees, loadEmployees, employeesLoaded } = useEmployees()
   const { sessions, loadSessions } = useClassSessions()
 
   const [enrollModal, setEnrollModal] = useState(false)
@@ -45,10 +45,12 @@ const MemberEnrollmentsContent = ({ memberId }) => {
     loadClasses()
     loadAreas()
     loadActivities()
-    loadEmployees()
+    if (!employeesLoaded) {
+      loadEmployees()
+    }
     loadSessions()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [employeesLoaded])
 
   useEffect(() => {
     if (memberId) {
@@ -336,13 +338,11 @@ const MemberEnrollmentsContent = ({ memberId }) => {
 const MemberEnrollmentsTab = ({ memberId }) => (
   <AdminProvider>
     <ActivitiesProvider>
-      <EmployeesProvider>
-        <ClassSessionsProvider>
-          <ClassEnrollmentsProvider>
-            <MemberEnrollmentsContent memberId={memberId} />
-          </ClassEnrollmentsProvider>
-        </ClassSessionsProvider>
-      </EmployeesProvider>
+      <ClassSessionsProvider>
+        <ClassEnrollmentsProvider>
+          <MemberEnrollmentsContent memberId={memberId} />
+        </ClassEnrollmentsProvider>
+      </ClassSessionsProvider>
     </ActivitiesProvider>
   </AdminProvider>
 )

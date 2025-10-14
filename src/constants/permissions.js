@@ -38,6 +38,7 @@ export const RESOURCES = {
   MANAGEMENT_EVALUATIONS: 'management.evaluations',
   MANAGEMENT_CAMPAIGNS: 'management.campaigns',
   MANAGEMENT_CONTRACTS: 'management.contracts',
+  MANAGEMENT_MARKETING: 'management.marketing',
 }
 
 // ============================================
@@ -162,6 +163,12 @@ export const PERMISSIONS = {
   MANAGEMENT_CONTRACTS_CREATE: makePermission(RESOURCES.MANAGEMENT_CONTRACTS, ACTIONS.CREATE),
   MANAGEMENT_CONTRACTS_EDIT: makePermission(RESOURCES.MANAGEMENT_CONTRACTS, ACTIONS.EDIT),
   MANAGEMENT_CONTRACTS_DELETE: makePermission(RESOURCES.MANAGEMENT_CONTRACTS, ACTIONS.DELETE),
+  
+  // Gerencial - Marketing
+  MANAGEMENT_MARKETING_VIEW: makePermission(RESOURCES.MANAGEMENT_MARKETING, ACTIONS.VIEW),
+  MANAGEMENT_MARKETING_CREATE: makePermission(RESOURCES.MANAGEMENT_MARKETING, ACTIONS.CREATE),
+  MANAGEMENT_MARKETING_EDIT: makePermission(RESOURCES.MANAGEMENT_MARKETING, ACTIONS.EDIT),
+  MANAGEMENT_MARKETING_DELETE: makePermission(RESOURCES.MANAGEMENT_MARKETING, ACTIONS.DELETE),
 }
 
 // ============================================
@@ -197,6 +204,7 @@ export const PERMISSION_GROUPS = {
     ...makeResourcePermissions(RESOURCES.MANAGEMENT_EVALUATIONS, [ACTIONS.VIEW, ACTIONS.EXPORT]),
     ...makeResourcePermissions(RESOURCES.MANAGEMENT_CAMPAIGNS),
     ...makeResourcePermissions(RESOURCES.MANAGEMENT_CONTRACTS),
+    ...makeResourcePermissions(RESOURCES.MANAGEMENT_MARKETING),
   ],
 }
 
@@ -287,6 +295,12 @@ export const PERMISSION_LABELS = {
   [PERMISSIONS.MANAGEMENT_CONTRACTS_CREATE]: 'Criar Contratos',
   [PERMISSIONS.MANAGEMENT_CONTRACTS_EDIT]: 'Editar Contratos',
   [PERMISSIONS.MANAGEMENT_CONTRACTS_DELETE]: 'Excluir Contratos',
+  
+  // Gerencial - Marketing
+  [PERMISSIONS.MANAGEMENT_MARKETING_VIEW]: 'Visualizar Marketing',
+  [PERMISSIONS.MANAGEMENT_MARKETING_CREATE]: 'Criar Campanhas de Marketing',
+  [PERMISSIONS.MANAGEMENT_MARKETING_EDIT]: 'Editar Campanhas de Marketing',
+  [PERMISSIONS.MANAGEMENT_MARKETING_DELETE]: 'Excluir Campanhas de Marketing',
 }
 
 // ============================================
@@ -435,6 +449,15 @@ export const PERMISSION_STRUCTURE = [
           PERMISSIONS.MANAGEMENT_CONTRACTS_CREATE,
           PERMISSIONS.MANAGEMENT_CONTRACTS_EDIT,
           PERMISSIONS.MANAGEMENT_CONTRACTS_DELETE,
+        ]
+      },
+      {
+        name: 'Marketing',
+        permissions: [
+          PERMISSIONS.MANAGEMENT_MARKETING_VIEW,
+          PERMISSIONS.MANAGEMENT_MARKETING_CREATE,
+          PERMISSIONS.MANAGEMENT_MARKETING_EDIT,
+          PERMISSIONS.MANAGEMENT_MARKETING_DELETE,
         ]
       },
     ]

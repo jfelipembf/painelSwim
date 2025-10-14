@@ -23,7 +23,7 @@ const MemberSelect = ({
   required = false,
   placeholder = "Digite para buscar ou selecionar um cliente..."
 }) => {
-  const { members, loadMembers, listLoading } = useMembers()
+  const { members, loadMembers, membersLoading, membersLoaded } = useMembers()
   const [searchTerm, setSearchTerm] = useState(value || '')
   const [showDropdown, setShowDropdown] = useState(false)
   const [filteredMembers, setFilteredMembers] = useState([])
@@ -31,8 +31,10 @@ const MemberSelect = ({
   const memberSelectedRef = useRef(false)
 
   useEffect(() => {
-    loadMembers()
-  }, [loadMembers])
+    if (!membersLoaded) {
+      loadMembers()
+    }
+  }, [membersLoaded, loadMembers])
 
   // Sincronizar searchTerm com value externo
   useEffect(() => {
@@ -139,7 +141,7 @@ const MemberSelect = ({
           invalid={invalid}
           placeholder={placeholder}
         />
-        {listLoading && (
+        {membersLoading && (
           <div className="position-absolute end-0 top-50 translate-middle-y me-2">
             <Spinner size="sm" />
           </div>

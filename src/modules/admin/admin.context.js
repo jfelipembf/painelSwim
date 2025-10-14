@@ -296,46 +296,42 @@ export const AdminProvider = ({ children }) => {
   const saveService = useCallback(values => saveEntity("services", values), [saveEntity])
   const saveProduct = useCallback(values => saveEntity("products", values), [saveEntity])
   
-  // Salvar turma e gerar sessões automaticamente
-  const saveClass = useCallback(async (values) => {
-    const classId = await saveEntity("classes", values)
-    
-    // Se for uma nova turma (não está editando), gerar sessões
-    if (!values.id && classId) {
-      try {
-        await generateSessionsForClass(classId, values)
-      } catch (error) {
-        console.error("Erro ao gerar sessões:", error)
-      }
-    }
-    
-    return classId
-  }, [saveEntity])
-  
-  // Função para gerar sessões de uma turma para os próximos 2 meses
+  // Função para gerar sessões da turma (respeita startDate e endDate)
   const generateSessionsForClass = useCallback(async (classId, classData) => {
     try {
-      const { createSession } = await import("../classSessions/classSessions.db")
-      
-      // Gerar sessões para 2 meses a partir de hoje
+      const { createSession } = await import('../classSessions/classSessions.db')
+
+      // Datas base
       const today = new Date()
-      const twoMonthsLater = new Date(today)
+      today.setHours(0, 0, 0, 0)
+
+      const startBase = classData?.startDate ? new Date(classData.startDate) : new Date(today)
+      startBase.setHours(0, 0, 0, 0)
+      const startFrom = startBase < today ? today : startBase
+
+      const twoMonthsLater = new Date(startFrom)
       twoMonthsLater.setMonth(twoMonthsLater.getMonth() + 2)
-      
+
+      let endLimit = new Date(twoMonthsLater)
+      if (classData?.endDate) {
+        const endDate = new Date(classData.endDate)
+        endDate.setHours(23, 59, 59, 999)
+        if (endDate < endLimit) endLimit = endDate
+      }
+
       const weekday = classData.weekday
-      
       const sessions = []
-      let currentDate = new Date(today)
-      
-      // Avançar até o primeiro dia da semana correto
+      let currentDate = new Date(startFrom)
+
+      // Avançar até o primeiro dia da semana correto a partir de startFrom
       while (currentDate.getDay() !== weekday) {
         currentDate.setDate(currentDate.getDate() + 1)
       }
-      
-      // Gerar sessões semanais (aproximadamente 8-9 sessões para 2 meses)
-      while (currentDate <= twoMonthsLater) {
+
+      // Gerar semanalmente até o limite definido
+      while (currentDate <= endLimit) {
         const sessionDate = currentDate.toISOString().split('T')[0]
-        
+
         const sessionData = {
           idConfiguration: classId,
           idActivity: classData.idService,
@@ -344,35 +340,97 @@ export const AdminProvider = ({ children }) => {
           activityDate: sessionDate,
           startTime: classData.startTime,
           endTime: classData.endTime,
-          capacity: classData.maxCapacity,
+          capacity: classData.maxCapacity || 0,
           ocupation: 0,
-          status: 1, // AVAILABLE
+          status: 1,
           allowChoosingSpot: false,
           confirmed: false,
           cancelled: false,
-          cancelReason: "",
-          notes: "",
+          cancelReason: '',
+          notes: '',
           active: true,
         }
-        
+
         await createSession(sessionData)
         sessions.push(sessionData)
-        
-        // Avançar 7 dias (próxima semana)
+
+        // Próxima semana
         currentDate.setDate(currentDate.getDate() + 7)
       }
-      
+
     } catch (error) {
-      console.error("Erro ao gerar sessões:", error)
+      console.error('Erro ao gerar sessões:', error)
       throw error
     }
   }, [])
+
+  // Salvar turma com validação de endDate e integrações
+  const saveClass = useCallback(async (values) => {
+    const isNew = !values?.id
+
+    // Se estiver definindo/alterando data final em edição, validar matrículas primeiro
+    if (!isNew && values?.endDate !== undefined) {
+      try {
+        // Validar apenas quando for definir uma endDate não vazia e diferente da atual
+        const endDateProvided = Boolean(values.endDate)
+        if (endDateProvided) {
+          const { getFunctions, httpsCallable } = await import('firebase/functions')
+          const { getFirebaseBackend } = await import('../../helpers/firebase_helper')
+          const backend = getFirebaseBackend()
+          const functions = getFunctions(backend.app)
+          const validateFn = httpsCallable(functions, 'validateClassEndDate')
+          const resp = await validateFn({ classId: values.id })
+          if (resp?.data && resp.data.valid === false) {
+            showError(resp.data.message || 'Não é possível finalizar a turma com matrículas ativas.')
+            throw new Error(resp.data.message || 'Não é possível finalizar a turma com matrículas ativas.')
+          }
+        }
+      } catch (err) {
+        // Erro já exibido
+        throw err
+      }
+    }
+
+    // Persistir alterações
+    await saveEntity('classes', values)
+
+    const savedClassId = values.id // saveEntity injeta o id quando cria
+
+    // Se for nova turma, gerar sessões até 2 meses respeitando startDate/endDate
+    if (isNew && savedClassId) {
+      try {
+        await generateSessionsForClass(savedClassId, values)
+      } catch (error) {
+        console.error('Erro ao gerar sessões:', error)
+      }
+    }
+
+    // Se endDate foi definida (edição), apagar sessões futuras após a data final
+  if (!isNew && values?.endDate) {
+      try {
+        const { getFunctions, httpsCallable } = await import("firebase/functions")
+        const { getFirebaseBackend } = await import("../../helpers/firebase_helper")
+        const backend = getFirebaseBackend()
+        const functions = getFunctions(backend.app)
+
+        const deleteAfterEndDateFn = httpsCallable(functions, "deleteFutureSessions")
+        await deleteAfterEndDateFn({ classId: values.id, endDate: values.endDate })
+
+        const todayStr = new Date().toISOString().split("T")[0]
+        const deleteUpcomingFn = httpsCallable(functions, "deleteUpcomingSessions")
+        await deleteUpcomingFn({ classId: values.id, fromDate: todayStr })
+      } catch (error) {
+        console.error('Erro ao excluir sessões futuras:', error)
+      }
+    }
+
+    return savedClassId
+  }, [saveEntity, generateSessionsForClass, showError])
 
   const deactivateArea = useCallback(id => deactivateEntity("areas", id), [deactivateEntity])
   const deactivateRole = useCallback(id => deactivateEntity("roles", id), [deactivateEntity])
   const deactivateService = useCallback(id => deactivateEntity("services", id), [deactivateEntity])
   const deactivateProduct = useCallback(id => deactivateEntity("products", id), [deactivateEntity])
-  const deactivateClass = useCallback(id => deactivateEntity("classes", id), [deactivateEntity])
 
   const deleteArea = useCallback(id => deleteEntity("areas", id), [deleteEntity])
   const deleteRole = useCallback(id => deleteEntity("roles", id), [deleteEntity])
@@ -439,7 +497,6 @@ export const AdminProvider = ({ children }) => {
     deactivateRole,
     deactivateService,
     deactivateProduct,
-    deactivateClass,
 
     deleteArea,
     deleteRole,
@@ -495,7 +552,6 @@ export const AdminProvider = ({ children }) => {
     deactivateRole,
     deactivateService,
     deactivateProduct,
-    deactivateClass,
     deleteArea,
     deleteRole,
     deleteService,

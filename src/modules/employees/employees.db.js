@@ -29,45 +29,57 @@ const getEmployeesCollection = () => {
   return collection(firestore, EMPLOYEE_COLLECTION)
 }
 
-export const fetchEmployees = async (pageSize = 50, lastVisible = null) => {
+export const fetchEmployees = async (pageSize = 200, lastVisible = null) => {
   const employeesCol = getEmployeesCollection()
-  
-  let employeesQuery = query(
-    employeesCol,
-    orderBy("createdAt", "desc"),
-    limit(pageSize + 1)
-  )
 
-  if (lastVisible) {
-    employeesQuery = query(
+  try {
+    let employeesQuery = query(
       employeesCol,
       orderBy("createdAt", "desc"),
-      startAfter(lastVisible),
       limit(pageSize + 1)
     )
-  }
 
-  const snapshot = await getDocs(employeesQuery)
-
-  if (snapshot.empty) {
-    return {
-      items: [],
-      lastVisible: null,
-      hasMore: false
+    if (lastVisible) {
+      employeesQuery = query(
+        employeesCol,
+        orderBy("createdAt", "desc"),
+        startAfter(lastVisible),
+        limit(pageSize + 1)
+      )
     }
-  }
 
-  const docs = snapshot.docs
-  const hasMore = docs.length > pageSize
-  const items = hasMore ? docs.slice(0, pageSize) : docs
+    const snapshot = await getDocs(employeesQuery)
 
-  return {
-    items: items.map(docSnap => ({
-      id: docSnap.id,
-      ...docSnap.data(),
-    })),
-    lastVisible: items[items.length - 1],
-    hasMore
+    if (snapshot.empty) {
+      return {
+        items: [],
+        lastVisible: null,
+        hasMore: false,
+      }
+    }
+
+    const docs = snapshot.docs
+    const hasMore = docs.length > pageSize
+    const items = hasMore ? docs.slice(0, pageSize) : docs
+
+    return {
+      items: items.map(docSnap => ({ id: docSnap.id, ...docSnap.data() })),
+      lastVisible: items[items.length - 1],
+      hasMore,
+    }
+  } catch (error) {
+    // Fallback sem ordenação (evita falhas por índice/campo ausente)
+    const snapshot = await getDocs(employeesCol)
+    if (snapshot.empty) {
+      return { items: [], lastVisible: null, hasMore: false }
+    }
+    const docs = snapshot.docs
+    const items = docs.slice(0, pageSize)
+    return {
+      items: items.map(docSnap => ({ id: docSnap.id, ...docSnap.data() })),
+      lastVisible: items[items.length - 1] || null,
+      hasMore: docs.length > pageSize,
+    }
   }
 }
 

@@ -11,12 +11,12 @@ import "./ClassScheduleGrid.scss"
 
 import { AdminProvider, useAdmin } from "../../modules/admin/admin.context"
 import { ActivitiesProvider, useActivities } from "../../modules/activities/activities.context"
-import { EmployeesProvider, useEmployees } from "../../modules/employees/employees.context"
+import { useEmployees } from "../../modules/employees/employees.context"
 import { ClassSessionsProvider, useClassSessions } from "../../modules/classSessions/classSessions.context"
 import { ClassEnrollmentsProvider, useClassEnrollments } from "../../modules/classEnrollments/classEnrollments.context"
 import { EvaluationsProvider } from "../../modules/evaluations/evaluations.context"
 import { LevelsProvider } from "../../modules/levels/levels.context"
-import { MembersProvider, useMembers } from "../../modules/members/members.context"
+import { useMembers } from "../../modules/members/members.context"
 import { WEEKDAY_LABELS } from "../../modules/admin/admin.types"
 import { WEEKDAYS, formatHour, isToday } from "../../constants/schedule"
 import { useScheduleGrid } from "../../hooks/ui/useScheduleGrid"
@@ -27,10 +27,10 @@ import ClassEvaluationModal from "../../components/Evaluations/ClassEvaluationMo
 const ClassScheduleGridContent = () => {
   const { areas, classes, loadAreas, loadClasses } = useAdmin()
   const { activities, loadActivities } = useActivities()
-  const { employees, loadEmployees } = useEmployees()
+  const { employees, loadEmployees, employeesLoaded } = useEmployees()
   const { sessions, loadSessions } = useClassSessions()
   const { enrollments, loadEnrollments } = useClassEnrollments()
-  const { members, loadMembers } = useMembers()
+  const { members, loadMembers, membersLoaded } = useMembers()
 
   const [evaluationModal, setEvaluationModal] = useState(false)
   const [selectedClass, setSelectedClass] = useState(null)
@@ -44,10 +44,24 @@ const ClassScheduleGridContent = () => {
     loadAreas()
     loadClasses()
     loadActivities()
-    loadEmployees()
+    if (!employeesLoaded) {
+      loadEmployees()
+    }
     loadEnrollments()
-    loadMembers()
-  }, [loadSessions, loadAreas, loadClasses, loadActivities, loadEmployees, loadEnrollments, loadMembers])
+    if (!membersLoaded) {
+      loadMembers()
+    }
+  }, [
+    loadSessions,
+    loadAreas,
+    loadClasses,
+    loadActivities,
+    loadEnrollments,
+    loadMembers,
+    employeesLoaded,
+    membersLoaded,
+    loadEmployees,
+  ])
 
   // Abrir modal de avaliação
   const handleOpenEvaluation = (session, activity, instructor, classConfig, area) => {
@@ -202,19 +216,15 @@ const ClassScheduleGridContent = () => {
 const ClassScheduleGrid = () => (
   <AdminProvider>
     <ActivitiesProvider>
-      <EmployeesProvider>
-        <MembersProvider>
-          <ClassSessionsProvider>
-            <ClassEnrollmentsProvider>
-              <LevelsProvider>
-                <EvaluationsProvider>
-                  <ClassScheduleGridContent />
-                </EvaluationsProvider>
-              </LevelsProvider>
-            </ClassEnrollmentsProvider>
-          </ClassSessionsProvider>
-        </MembersProvider>
-      </EmployeesProvider>
+      <ClassSessionsProvider>
+        <ClassEnrollmentsProvider>
+          <LevelsProvider>
+            <EvaluationsProvider>
+              <ClassScheduleGridContent />
+            </EvaluationsProvider>
+          </LevelsProvider>
+        </ClassEnrollmentsProvider>
+      </ClassSessionsProvider>
     </ActivitiesProvider>
   </AdminProvider>
 )

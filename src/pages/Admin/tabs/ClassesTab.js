@@ -41,14 +41,14 @@ const ClassesTab = () => {
     loadClasses,
     loadClass,
     saveClass,
-    deactivateClass,
+    
     deleteClass,
     clearClass,
     saving,
   } = useAdmin()
 
   const { activities, loadActivities } = useActivities()
-  const { employees, loadEmployees } = useEmployees()
+  const { employees, loadEmployees, employeesLoaded } = useEmployees()
 
   const [editingId, setEditingId] = useState(null)
   const [deleteModal, setDeleteModal] = useState({ isOpen: false, id: null, name: "" })
@@ -62,15 +62,14 @@ const ClassesTab = () => {
   // ✅ OTIMIZAÇÃO: Consolidar carregamentos em um único useEffect
   useEffect(() => {
     const loadAllData = async () => {
-      await Promise.all([
-        loadClasses(),
-        loadAreas(),
-        loadActivities(),
-        loadEmployees(),
-      ])
+      const tasks = [loadClasses(), loadAreas(), loadActivities()]
+      if (!employeesLoaded) {
+        tasks.push(loadEmployees())
+      }
+      await Promise.all(tasks)
     }
     loadAllData()
-  }, [loadClasses, loadAreas, loadActivities, loadEmployees])
+  }, [loadClasses, loadAreas, loadActivities, loadEmployees, employeesLoaded])
 
   useEffect(() => {
     if (editingId) {
@@ -96,12 +95,15 @@ const ClassesTab = () => {
     []
   )
 
-  // Filtrar professores (employees com role de professor)
+  // Filtrar professores (employees cujo cargo contém "professor")
   const instructors = useMemo(() => {
-    return employees.filter(emp => {
-      const roleName = typeof emp.role === 'string' ? emp.role : emp.role?.name || ''
-      return roleName === "professor" || emp.idRole === "professor"
+    const activeEmployees = (employees || []).filter(emp => emp?.active !== false)
+    const onlyProfessors = activeEmployees.filter(emp => {
+      const roleName = typeof emp.role === 'string' ? emp.role : (emp.role?.name || '')
+      const roleIdStr = (emp.roleId || '').toString().toLowerCase()
+      return roleName.toLowerCase().includes('professor') || roleIdStr.includes('professor')
     })
+    return onlyProfessors.length > 0 ? onlyProfessors : activeEmployees
   }, [employees])
 
   // Filtrar turmas com base nos filtros selecionados
@@ -177,10 +179,7 @@ const ClassesTab = () => {
     })
   }
 
-  const handleDeactivate = async id => {
-    await deactivateClass(id)
-    await loadClasses()
-  }
+  // Botão de inativar removido
 
   const handleOpenDelete = classItem => {
     const activityName = activities.find(a => a.id === classItem.idService)?.name || "Turma"
@@ -332,21 +331,8 @@ const ClassesTab = () => {
                               <Button size="sm" color="primary" onClick={() => setEditingId(classItem.id)}>
                                 Editar
                               </Button>
-                              <Button
-                                size="sm"
-                                color="danger"
-                                outline
-                                onClick={() => handleDeactivate(classItem.id)}
-                              >
-                                Inativar
-                              </Button>
-                              <Button
-                                size="sm"
-                                color="danger"
-                                onClick={() => handleOpenDelete(classItem)}
-                              >
-                                Excluir
-                              </Button>
+                              {/* Botão Inativar removido */}
+                              {/* Removido conforme regra: não excluir turmas */}
                             </div>
                           </td>
                         </tr>

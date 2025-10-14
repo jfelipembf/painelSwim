@@ -2,7 +2,9 @@ import React, {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react"
 
@@ -28,26 +30,89 @@ const EmployeesContext = createContext(null)
 
 export const EmployeesProvider = ({ children }) => {
   const { showSuccess, showError } = useToast()
-  const [employees, setEmployees] = useState([])
   const [listLoading, setListLoading] = useState(false)
+  const [employees, setEmployees] = useState([])
+  const [employeesLoaded, setEmployeesLoaded] = useState(false)
   const [currentEmployee, setCurrentEmployee] = useState(null)
   const [currentLoading, setCurrentLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
+  const [employeesCache, setEmployeesCache] = useState({})
 
-  const loadEmployees = useCallback(async () => {
+  const employeesRef = useRef(employees)
+  const employeesCacheRef = useRef(employeesCache)
+  const employeesLoadedRef = useRef(false)
+  const employeesLoadingRef = useRef(false)
+
+  useEffect(() => {
+    employeesRef.current = employees
+  }, [employees])
+
+  useEffect(() => {
+    employeesCacheRef.current = employeesCache
+  }, [employeesCache])
+
+  const upsertEmployeeSummary = useCallback(record => {
+    if (!record || !record.id) return
+
+    const summary = mapEmployeeRecord(record)
+    setEmployees(prev => {
+      const index = prev.findIndex(item => item.id === summary.id)
+      if (index === -1) {
+        return [summary, ...prev]
+      }
+      const next = [...prev]
+      next[index] = { ...next[index], ...summary }
+      return next
+    })
+  }, [])
+
+  const updateEmployeeCaches = useCallback(record => {
+    if (!record || !record.id) return null
+    upsertEmployeeSummary(record)
+    setEmployeesCache(prev => ({
+      ...prev,
+      [record.id]: record,
+    }))
+    const form = mapEmployeeToForm(record)
+    setCurrentEmployee(prev => (prev?.id === record.id ? form : prev))
+    return form
+  }, [upsertEmployeeSummary])
+
+  const loadEmployees = useCallback(async (options = {}) => {
+    const { force = false } = options || {}
+
+    if (!force && (employeesLoadedRef.current || employeesLoadingRef.current)) {
+      return employeesRef.current
+    }
+
+    employeesLoadingRef.current = true
+
     try {
       setListLoading(true)
       setError(null)
       const response = await fetchEmployees()
       const records = response.items ? response.items : (Array.isArray(response) ? response : [])
       setEmployees(mapEmployees(records))
+      setEmployeesCache(prev => {
+        const next = { ...prev }
+        records.forEach(record => {
+          if (record?.id) {
+            next[record.id] = record
+          }
+        })
+        return next
+      })
+      setEmployeesLoaded(true)
+      employeesLoadedRef.current = true
+      return records
     } catch (err) {
       setError(err)
       showError(err?.message || "Não foi possível carregar os funcionários.")
       throw err
     } finally {
       setListLoading(false)
+      employeesLoadingRef.current = false
     }
   }, [showError])
 
@@ -58,13 +123,22 @@ export const EmployeesProvider = ({ children }) => {
       return defaults
     }
 
+    if (employeesCacheRef.current[employeeId]) {
+      const cached = mapEmployeeToForm(employeesCacheRef.current[employeeId])
+      setCurrentEmployee(cached)
+      return cached
+    }
+
     try {
       setCurrentLoading(true)
       setError(null)
       const record = await fetchEmployeeById(employeeId)
-      const mapped = record ? mapEmployeeToForm(record) : mapEmployeeToForm()
-      setCurrentEmployee(mapped)
-      return mapped
+      if (record) {
+        return updateEmployeeCaches({ ...record, id: record.id })
+      }
+      const defaults = mapEmployeeToForm()
+      setCurrentEmployee(defaults)
+      return defaults
     } catch (err) {
       setError(err)
       showError(err?.message || "Não foi possível carregar o funcionário.")
@@ -72,7 +146,7 @@ export const EmployeesProvider = ({ children }) => {
     } finally {
       setCurrentLoading(false)
     }
-  }, [showError])
+  }, [showError, updateEmployeeCaches])
   const createEmployee = useCallback(
     async values => {
       try {
@@ -103,11 +177,7 @@ export const EmployeesProvider = ({ children }) => {
           payload.authUid = authUid
         }
         const id = await createEmployeeRequest(payload)
-        setEmployees(prev => {
-          const mapped = mapEmployeeRecord({ id, ...payload })
-          return [...prev, mapped]
-        })
-        await loadEmployees()
+        updateEmployeeCaches({ id, ...payload })
         showSuccess("Funcionário criado com sucesso.")
 
         if (payload.cellphone && values.email) {
@@ -128,7 +198,7 @@ export const EmployeesProvider = ({ children }) => {
         setSaving(false)
       }
     },
-    [loadEmployees, showError, showSuccess]
+    [showError, showSuccess, updateEmployeeCaches]
   )
 
   const updateEmployee = useCallback(
@@ -153,13 +223,8 @@ export const EmployeesProvider = ({ children }) => {
         // 2. Atualizar funcionário no Firestore
         const payload = buildEmployeePayload(values)
         await updateEmployeeRequest(employeeId, payload)
-        setEmployees(prev =>
-          prev.map(employee =>
-            employee.id === employeeId
-              ? mapEmployeeRecord({ id: employeeId, ...payload })
-              : employee
-          )
-        )
+        const existing = employeesCacheRef.current[employeeId] || {}
+        updateEmployeeCaches({ ...existing, ...payload, id: employeeId })
         showSuccess("Funcionário atualizado com sucesso.")
       } catch (err) {
         setError(err)
@@ -169,7 +234,7 @@ export const EmployeesProvider = ({ children }) => {
         setSaving(false)
       }
     },
-    [loadEmployees, showError, showSuccess]
+    [showError, showSuccess, updateEmployeeCaches]
   )
 
   const deleteEmployee = useCallback(
@@ -178,7 +243,12 @@ export const EmployeesProvider = ({ children }) => {
         setSaving(true)
         setError(null)
       await softDeleteEmployee(employeeId)
-      await loadEmployees()
+      setEmployees(prev => prev.filter(employee => employee.id !== employeeId))
+      setEmployeesCache(prev => {
+        const next = { ...prev }
+        delete next[employeeId]
+        return next
+      })
       showSuccess("Funcionário removido com sucesso.")
     } catch (err) {
       setError(err)
@@ -188,7 +258,7 @@ export const EmployeesProvider = ({ children }) => {
       setSaving(false)
     }
   },
-    [loadEmployees, showError, showSuccess]
+    [showError, showSuccess]
   )
 
   const uploadEmployeePhoto = useCallback(
@@ -201,10 +271,8 @@ export const EmployeesProvider = ({ children }) => {
         setSaving(true)
         setError(null)
       const url = await uploadEmployeePhotoRequest(employeeId, file)
-      setCurrentEmployee(prev =>
-        prev ? { ...prev, photoUrl: url } : prev
-      )
-      await loadEmployees()
+      const existing = employeesCacheRef.current[employeeId] || {}
+      updateEmployeeCaches({ ...existing, id: employeeId, photoUrl: url })
       showSuccess("Foto atualizada com sucesso.")
       return url
     } catch (err) {
@@ -215,7 +283,7 @@ export const EmployeesProvider = ({ children }) => {
       setSaving(false)
     }
   },
-    [loadEmployees, showError, showSuccess]
+    [showError, showSuccess, updateEmployeeCaches]
   )
 
   const clearCurrentEmployee = useCallback(() => {
@@ -227,6 +295,7 @@ export const EmployeesProvider = ({ children }) => {
     () => ({
       employees,
       listLoading,
+      employeesLoaded,
       currentEmployee,
       currentLoading,
       saving,
@@ -243,6 +312,7 @@ export const EmployeesProvider = ({ children }) => {
     [
       employees,
       listLoading,
+      employeesLoaded,
       currentEmployee,
       currentLoading,
       saving,

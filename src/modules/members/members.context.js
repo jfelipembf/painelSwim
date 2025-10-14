@@ -2,7 +2,9 @@ import React, {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react"
 
@@ -32,6 +34,7 @@ export const MembersProvider = ({ children }) => {
   const [membersError, setMembersError] = useState(null)
   const [lastVisible, setLastVisible] = useState(null)
   const [hasMore, setHasMore] = useState(false)
+  const [membersLoaded, setMembersLoaded] = useState(false)
 
   const [currentMember, setCurrentMember] = useState(MEMBER_PROFILE_DEFAULT)
   const [currentLoading, setCurrentLoading] = useState(false)
@@ -39,6 +42,18 @@ export const MembersProvider = ({ children }) => {
   const [membersCache, setMembersCache] = useState({})
 
   const [saving, setSaving] = useState(false)
+  const membersRef = useRef(members)
+  const membersLoadedRef = useRef(false)
+  const membersLoadingRef = useRef(false)
+  const membersCacheRef = useRef(membersCache)
+
+  useEffect(() => {
+    membersRef.current = members
+  }, [members])
+
+  useEffect(() => {
+    membersCacheRef.current = membersCache
+  }, [membersCache])
 
   const handleError = useCallback(
     (error, fallbackMessage) => {
@@ -50,31 +65,82 @@ export const MembersProvider = ({ children }) => {
     [showError]
   )
 
+  const upsertMemberSummary = useCallback(record => {
+    if (!record || !record.id) {
+      return
+    }
+
+    const summary = mapMemberSummary(record)
+
+    setMembers(prev => {
+      const index = prev.findIndex(item => item.id === summary.id)
+      if (index === -1) {
+        return [summary, ...prev]
+      }
+      const next = [...prev]
+      next[index] = { ...next[index], ...summary }
+      return next
+    })
+  }, [])
+
+  const updateMemberProfileCache = useCallback(record => {
+    if (!record || !record.id) {
+      return MEMBER_PROFILE_DEFAULT
+    }
+
+    const profile = mapMemberProfile(record)
+
+    setMembersCache(prev => ({
+      ...prev,
+      [profile.id]: profile,
+    }))
+
+    setCurrentMember(prev => (prev?.id === profile.id ? profile : prev))
+
+    return profile
+  }, [])
+
   const loadMembers = useCallback(
-    async (pageSize = 50, loadMore = false) => {
+    async (pageSize = 50, loadMore = false, options = {}) => {
+      const { force = false } = options || {}
+
+      if (!force && !loadMore && membersLoadedRef.current) {
+        return membersRef.current
+      }
+
+      if (membersLoadingRef.current) {
+        return membersRef.current
+      }
+
+      membersLoadingRef.current = true
+
       try {
         setMembersLoading(true)
         setMembersError(null)
-        
+
         const response = await fetchMembers(pageSize, loadMore ? lastVisible : null)
-        
+
         // Verificar se response tem a estrutura nova (com items) ou antiga (array direto)
         const list = response.items ? response.items : (Array.isArray(response) ? response : [])
-        
+
         const mappedList = list.map(mapMemberSummary)
-        
+
         if (loadMore) {
           setMembers(prev => [...prev, ...mappedList])
         } else {
           setMembers(mappedList)
+          membersLoadedRef.current = true
+          setMembersLoaded(true)
         }
-        
+
         // Só atualizar paginação se tiver a estrutura nova
         if (response.items) {
           setLastVisible(response.lastVisible)
           setHasMore(response.hasMore)
+        } else if (!loadMore) {
+          setHasMore(false)
         }
-        
+
         return list
       } catch (error) {
         console.error("Erro ao carregar membros:", error)
@@ -83,6 +149,7 @@ export const MembersProvider = ({ children }) => {
         return []
       } finally {
         setMembersLoading(false)
+        membersLoadingRef.current = false
       }
     },
     [handleError, lastVisible]
@@ -111,15 +178,8 @@ export const MembersProvider = ({ children }) => {
           return MEMBER_PROFILE_DEFAULT
         }
         
-        const mapped = mapMemberProfile(profile)
-        
-        // Salvar no cache
-        setMembersCache(prev => ({
-          ...prev,
-          [memberId]: mapped
-        }))
-        
-        setCurrentMember(mapped)
+        const mapped = updateMemberProfileCache(profile)
+        upsertMemberSummary(profile)
         return mapped
       } catch (error) {
         setCurrentError(error)
@@ -129,7 +189,7 @@ export const MembersProvider = ({ children }) => {
         setCurrentLoading(false)
       }
     },
-    [handleError, membersCache]
+    [handleError, membersCache, updateMemberProfileCache, upsertMemberSummary]
   )
 
 
@@ -138,7 +198,26 @@ export const MembersProvider = ({ children }) => {
       try {
         setSaving(true)
         const memberId = await createMemberRecord(values)
-        await loadMembers()
+        let record = null
+        try {
+          record = await fetchMemberProfile(memberId, {
+            showMemberships: true,
+            showsResponsibles: true,
+          })
+        } catch (error) {
+          console.error("Erro ao buscar membro recém-criado:", error)
+        }
+
+        if (!record) {
+          record = {
+            ...values,
+            id: memberId,
+          }
+        }
+
+        upsertMemberSummary(record)
+        updateMemberProfileCache(record)
+
         showSuccess("Membro cadastrado com sucesso!")
         return memberId
       } catch (error) {
@@ -148,7 +227,7 @@ export const MembersProvider = ({ children }) => {
         setSaving(false)
       }
     },
-    [handleError, loadMembers, showSuccess]
+    [handleError, showSuccess, upsertMemberSummary, updateMemberProfileCache]
   )
 
   const updateMember = useCallback(
@@ -159,7 +238,27 @@ export const MembersProvider = ({ children }) => {
       try {
         setSaving(true)
         await updateMemberRecord(memberId, values)
-        await loadMembers()
+
+        let record = null
+        try {
+          record = await fetchMemberProfile(memberId, {
+            showMemberships: true,
+            showsResponsibles: true,
+          })
+        } catch (error) {
+          console.error("Erro ao atualizar membro:", error)
+        }
+
+        if (!record) {
+          record = {
+            ...values,
+            id: memberId,
+          }
+        }
+
+        upsertMemberSummary(record)
+        updateMemberProfileCache(record)
+
         showSuccess("Membro atualizado com sucesso!")
       } catch (error) {
         handleError(error, "Não foi possível atualizar o membro.")
@@ -168,7 +267,7 @@ export const MembersProvider = ({ children }) => {
         setSaving(false)
       }
     },
-    [handleError, loadMembers, showSuccess]
+    [handleError, showSuccess, upsertMemberSummary, updateMemberProfileCache]
   )
 
   const uploadMemberPhoto = useCallback(
@@ -180,10 +279,28 @@ export const MembersProvider = ({ children }) => {
       try {
         setSaving(true)
         const url = await uploadMemberPhotoRequest(memberId, file)
-        setCurrentMember(prev =>
-          prev ? { ...prev, photoUrl: url } : prev
-        )
-        await loadMembers()
+        let record = null
+        try {
+          record = await fetchMemberProfile(memberId)
+        } catch (error) {
+          console.error("Erro ao buscar membro após upload da foto:", error)
+        }
+
+        if (!record) {
+          record = {
+            ...(membersCacheRef.current[memberId] || {}),
+            id: memberId,
+            photoUrl: url,
+          }
+        } else {
+          record = {
+            ...record,
+            photoUrl: url,
+          }
+        }
+
+        upsertMemberSummary(record)
+        updateMemberProfileCache(record)
         showSuccess("Foto atualizada com sucesso!")
         return url
       } catch (error) {
@@ -193,7 +310,7 @@ export const MembersProvider = ({ children }) => {
         setSaving(false)
       }
     },
-    [handleError, loadMembers, showSuccess]
+    [handleError, showSuccess, upsertMemberSummary, updateMemberProfileCache]
   )
 
   const clearCurrentMember = useCallback(() => {
@@ -207,6 +324,7 @@ export const MembersProvider = ({ children }) => {
       membersLoading,
       membersError,
       hasMore,
+      membersLoaded,
       currentMember,
       currentLoading,
       currentError,
@@ -232,6 +350,7 @@ export const MembersProvider = ({ children }) => {
       membersError,
       membersLoading,
       hasMore,
+      membersLoaded,
       saving,
     ]
   )

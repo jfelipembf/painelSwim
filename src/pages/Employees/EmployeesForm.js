@@ -7,9 +7,6 @@ import {
   CardBody,
   Col,
   Form,
-  FormFeedback,
-  Input,
-  Label,
   Row,
   Spinner,
 } from "reactstrap"
@@ -72,6 +69,8 @@ const EmployeesFormContent = () => {
           setInitialValues({
             ...EMPLOYEE_FORM_DEFAULTS,
             ...data,
+            // Garantir boolean em active para controlar o toggle corretamente
+            active: Boolean(data.active),
             password: "",
           })
         }

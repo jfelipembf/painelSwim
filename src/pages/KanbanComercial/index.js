@@ -70,7 +70,8 @@ const KanbanComercialBoard = (props) => {
   const {
     employees,
     loadEmployees,
-    listLoading: employeesLoading
+    listLoading: employeesLoading,
+    employeesLoaded,
   } = useEmployees()
 
   const [selectedMonth, setSelectedMonth] = useState(moment().format("YYYY-MM"))
@@ -120,7 +121,11 @@ const KanbanComercialBoard = (props) => {
 
     const loadData = async () => {
       try {
-        await Promise.all([loadLeads(), loadEmployees()])
+        const tasks = [loadLeads()]
+        if (!employeesLoaded) {
+          tasks.push(loadEmployees())
+        }
+        await Promise.all(tasks)
 
         // Carregar usuário autenticado
         const authUser = localStorage.getItem("authUser")
@@ -142,7 +147,7 @@ const KanbanComercialBoard = (props) => {
     return () => {
       mounted = false
     }
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [employeesLoaded]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Agrupar leads por estágio - useMemo para evitar recálculo
   const leadsByStage = useMemo(() => {

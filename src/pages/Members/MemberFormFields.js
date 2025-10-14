@@ -1,12 +1,5 @@
 import React from "react"
-import {
-  Col,
-  FormFeedback,
-  Input,
-  Label,
-  Row,
-  Spinner,
-} from "reactstrap"
+import { Col, FormFeedback, Input, Label, Row } from "reactstrap"
 import PhotoUpload from "../../components/Common/PhotoUpload"
 import { GENDER_OPTIONS } from "../../constants/gender"
 import { STATUS_OPTIONS } from "../../constants/status"
@@ -35,6 +28,28 @@ const MemberFormFields = ({
           onRemove={handlePhotoRemove}
           disabled={saving}
         />
+
+        <div className="mt-3">
+          <Label className="form-label" htmlFor="member-status-select">Status *</Label>
+          <Input
+            type="select"
+            id="member-status-select"
+            name="status"
+            value={formik.values.status ?? ""}
+            onChange={formik.handleChange}
+            onBlur={formik.handleBlur}
+            invalid={formik.touched.status && Boolean(formik.errors.status)}
+            disabled={saving}
+          >
+            <option value="">Selecione</option>
+            {STATUS_OPTIONS.map(option => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </Input>
+          <FormFeedback>{formik.errors.status}</FormFeedback>
+        </div>
       </Col>
 
       {/* Campos do Formulário */}
@@ -107,29 +122,6 @@ const MemberFormFields = ({
             />
             <FormFeedback>{formik.errors.phone}</FormFeedback>
             <small className="text-muted">Apenas números (DDD + número)</small>
-          </Col>
-
-          {/* Status */}
-          <Col lg={6} md={6} sm={12}>
-            <Label for="member-status">Status *</Label>
-            <Input
-              type="select"
-              id="member-status"
-              name="status"
-              value={formik.values.status}
-              onChange={formik.handleChange}
-              onBlur={formik.handleBlur}
-              invalid={formik.touched.status && Boolean(formik.errors.status)}
-              disabled={saving}
-            >
-              <option value="">Selecione</option>
-              {STATUS_OPTIONS.map(option => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </Input>
-            <FormFeedback>{formik.errors.status}</FormFeedback>
           </Col>
 
           {/* Gênero */}
@@ -215,4 +207,3 @@ const MemberFormFields = ({
 }
 
 export default MemberFormFields
-

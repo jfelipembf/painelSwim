@@ -16,7 +16,7 @@ import {
 } from "reactstrap"
 import classnames from "classnames"
 
-import { MembersProvider, useMembers } from "../../modules/members/members.context"
+import { useMembers } from "../../modules/members/members.context"
 import { MEMBERSHIP_STATUS_LABELS } from "../../modules/members/members.types"
 import { LevelsProvider } from "../../modules/levels/levels.context"
 import MemberEnrollmentsTab from "./tabs/MemberEnrollmentsTab"
@@ -529,9 +529,7 @@ const MembersProfileContent = () => {
 
 const MembersProfile = () => (
   <LevelsProvider>
-    <MembersProvider>
-      <MembersProfileContent />
-    </MembersProvider>
+    <MembersProfileContent />
   </LevelsProvider>
 )
 

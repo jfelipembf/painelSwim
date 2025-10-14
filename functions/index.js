@@ -57,3 +57,14 @@ exports.processCampaignQueueManual = processCampaignQueue.processCampaignQueueMa
 const sendBirthdayMessages = require('./sendBirthdayMessages');
 exports.sendBirthdayMessages = sendBirthdayMessages.sendBirthdayMessages;
 exports.sendBirthdayMessagesManual = sendBirthdayMessages.sendBirthdayMessagesManual;
+
+// Importar e exportar a função de renovação de sessões de turmas
+const renewClassSessions = require('./renewClassSessions');
+exports.renewClassSessions = renewClassSessions.renewClassSessions;
+exports.renewClassSessionsManual = renewClassSessions.renewClassSessionsManual;
+
+// Importar e exportar funções de gerenciamento de sessões por data final
+const deleteFutureSessions = require('./deleteFutureSessions');
+exports.deleteFutureSessions = deleteFutureSessions.deleteFutureSessions;
+exports.validateClassEndDate = deleteFutureSessions.validateClassEndDate;
+exports.deleteUpcomingSessions = deleteFutureSessions.deleteUpcomingSessions;

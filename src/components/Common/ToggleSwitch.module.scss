@@ -1,0 +1,56 @@
+.wrapper {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.sideLabel {
+  font-size: 0.875rem;
+  color: #6c757d;
+}
+
+.toggle {
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+}
+
+.toggle.disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.track {
+  width: 44px;
+  height: 24px;
+  background: #dee2e6;
+  border-radius: 999px;
+  position: relative;
+  transition: background 0.2s ease-in-out;
+}
+
+.thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+  transition: left 0.2s ease-in-out;
+}
+
+.on .track {
+  background: var(--bs-primary);
+}
+
+.on .thumb {
+  left: 22px;
+}
+
+.off .track {
+  background: #adb5bd;
+}
+
+

@@ -7,6 +7,8 @@ import "./i18n"
 import { Provider } from "react-redux"
 import { ToastProvider } from "./hooks/ui/toast.context"
 import { ManagementProvider } from "./modules/management/management.context"
+import { MembersProvider } from "./modules/members/members.context"
+import { EmployeesProvider } from "./modules/employees/employees.context"
 
 import store from "./store"
 
@@ -16,12 +18,16 @@ root.render(
   <Provider store={store}>
     <ToastProvider>
       <ManagementProvider>
-        <BrowserRouter
-          basename={process.env.PUBLIC_URL}
-          future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-        >
-          <App />
-        </BrowserRouter>
+        <MembersProvider>
+          <EmployeesProvider>
+            <BrowserRouter
+              basename={process.env.PUBLIC_URL}
+              future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+            >
+              <App />
+            </BrowserRouter>
+          </EmployeesProvider>
+        </MembersProvider>
       </ManagementProvider>
     </ToastProvider>
   </Provider>

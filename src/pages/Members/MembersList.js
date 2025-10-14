@@ -4,7 +4,7 @@ import { Link } from "react-router-dom"
 
 import ConfirmDeleteModal from "../../components/Common/ConfirmDeleteModal"
 import { useToast } from "../../hooks/ui/useToast"
-import { MembersProvider, useMembers } from "../../modules/members/members.context"
+import { useMembers } from "../../modules/members/members.context"
 import { MEMBER_TABLE_COLUMNS, MEMBER_STATUS_LABELS } from "../../modules/members/members.types"
 
 const MembersTable = () => {
@@ -14,15 +14,17 @@ const MembersTable = () => {
     membersLoading,
     membersError,
     hasMore,
+    membersLoaded,
     loadMembers,
   } = useMembers()
   const [deleteModal, setDeleteModal] = useState({ isOpen: false, memberId: null })
   const [deleting, setDeleting] = useState(false)
 
   useEffect(() => {
-    loadMembers()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+    if (!membersLoaded) {
+      loadMembers()
+    }
+  }, [membersLoaded, loadMembers])
 
   const handleLoadMore = () => {
     loadMembers(50, true)
@@ -200,10 +202,4 @@ const MembersTable = () => {
   )
 }
 
-const MembersList = () => (
-  <MembersProvider>
-    <MembersTable />
-  </MembersProvider>
-)
-
-export default MembersList
+export default MembersTable
